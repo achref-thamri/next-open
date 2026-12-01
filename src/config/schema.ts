@@ -75,7 +75,7 @@ export const riskSchema = zod
         reservedCashUsd: zod.number().min(0).default(0),
     })
     .refine((risk) => risk.maxPositionWeight <= 1 - risk.minCashWeight, {
-        message: "maxPositionWeight cannot exceed 1 - minCashWeight",
+        error: "maxPositionWeight cannot exceed 1 - minCashWeight",
         path: ["maxPositionWeight"],
     });
 
