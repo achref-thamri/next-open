@@ -42,10 +42,10 @@
         "vitest": "5.1.2"
     },
     "dependencies": {
-        "@anthropic-ai/sdk": "1.10.0",
+        "@anthropic-ai/sdk": "1.14.0",
         "better-sqlite3": "13.2.0",
         "croner": "11.0.1",
-        "grammy": "1.46.0",
+        "grammy": "1.48.0",
         "pino": "10.4.0",
         "ulid": "3.0.2",
         "zod": "4.6.7"
