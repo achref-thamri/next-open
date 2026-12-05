@@ -47,6 +47,7 @@ interface AlpacaOrder {
     symbol: string;
     side: "buy" | "sell";
     type: string;
+    order_class: string;
     qty: number;
     filled_qty: number;
     filled_avg_price: Cents | undefined;
@@ -64,6 +65,7 @@ const orderSchema: zod.ZodType<AlpacaOrder> = zod.lazy(() =>
         symbol: zod.string(),
         side: zod.enum(["buy", "sell"]),
         type: zod.string(),
+        order_class: zod.string().default(""),
         qty: quantity,
         filled_qty: quantity,
         filled_avg_price: optionalMoney,
@@ -167,11 +169,25 @@ export class AlpacaBroker implements Broker {
         }
     }
 
+    /**
+     * Open orders, with a filled bracket's legs under its entry like an unfilled one's. Alpaca lists those legs on
+     * their own instead and leaves out the stop-loss, which is held, so they are fetched again with their entries.
+     */
     async listOpenOrders(): Promise<BrokerOrder[]> {
-        const orders = await this.client.trading("/v2/orders", zod.array(orderSchema), {
+        const open = await this.client.trading("/v2/orders", zod.array(orderSchema), {
             query: { status: "open", nested: true, limit: 500, direction: "asc" },
         });
-        return orders.map((order) => toBrokerOrder(order));
+        const isLeg = (order: AlpacaOrder) => order.order_class === "bracket" && order.side === "sell";
+        const symbols = [...new Set(open.filter(isLeg).map((order) => order.symbol))];
+        const filled = symbols.length
+            ? await this.client.trading("/v2/orders", zod.array(orderSchema), {
+                  query: { status: "all", nested: true, symbols: symbols.join(","), limit: 500, direction: "desc" },
+              })
+            : [];
+        const withOpenLegs = filled
+            .map((order) => ({ ...order, legs: order.legs.filter((leg) => isOpenStatus(leg)) }))
+            .filter((order) => statusOf(order) === "filled" && order.legs.length > 0);
+        return [...open.filter((order) => !isLeg(order)), ...withOpenLegs].map((order) => toBrokerOrder(order));
     }
 
     async cancelOrder(orderId: string): Promise<void> {
@@ -185,7 +201,7 @@ export class AlpacaBroker implements Broker {
         // Alpaca cancels in the background and keeps the shares reserved until it has.
         for (let check = 1; check <= CANCEL_CHECKS; check++) {
             const order = await this.client.trading(`/v2/orders/${encodeURIComponent(orderId)}`, orderSchema);
-            if (!OPEN_ORDER_STATUSES.includes(statusOf(order))) return;
+            if (!isOpenStatus(order)) return;
             if (check < CANCEL_CHECKS) await this.wait(CANCEL_CHECK_MS);
         }
         throw new Error(`Order ${orderId} is still not cancelled after ${(CANCEL_CHECKS * CANCEL_CHECK_MS) / 1000}s`);
@@ -279,6 +295,10 @@ function toBrokerOrder(order: AlpacaOrder, parent?: AlpacaOrder): BrokerOrder {
 
 function statusOf(order: AlpacaOrder): OrderStatus {
     return STATUS.get(order.status) ?? "open";
+}
+
+function isOpenStatus(order: AlpacaOrder): boolean {
+    return OPEN_ORDER_STATUSES.includes(statusOf(order));
 }
 
 function roleOf(order: AlpacaOrder, parent: AlpacaOrder | undefined): OrderRole {
