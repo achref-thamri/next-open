@@ -6,7 +6,7 @@ services:
             context: .
             dockerfile: docker/Dockerfile
         image: next-open:latest
-        restart: unless-stopped
+        restart: always
         # Docker's default 10 s would kill a running job (such as the open) mid-way on a restart or reboot;
         # shutdown waits for it. Keep this above SHUTDOWN_LIMIT_MS in src/main.ts.
         stop_grace_period: 2m
