@@ -102,7 +102,7 @@ export function seedStock(
 ): Ticker {
     const {
         price = 100,
-        volume = 1_000_000,
+        volume = 3_000_000,
         lastMove = 0,
         lastVolumeMultiple = 1,
         marketCapUsd = 10e9,

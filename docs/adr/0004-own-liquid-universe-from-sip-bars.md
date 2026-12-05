@@ -22,6 +22,8 @@ shows only about 2% of real volume (AAPL: 0.83M vs 36M shares on one day), which
 - 2026-11-09: the evening job no longer waits for a complete list. Profiles are fetched most traded first and the
   evening job uses whatever the list holds so far. The first paper week had no trades at all because the list was
   still filling, and the shadow portfolios never opened either.
+- 2026-12-05: the dollar volume floor is $200M instead of $20M, after a ten-year backtest of the rules
+  ([ADR 0014](0014-backtest-of-the-rules.md)).
 
 ## Consequences
 

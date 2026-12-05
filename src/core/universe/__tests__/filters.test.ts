@@ -36,10 +36,10 @@ describe("universe filters", () => {
         expect(minMarketCap(candidate({ marketCapUsd: undefined }), limits)).toBe("market cap unknown");
     });
 
-    it("minDollarVolume passes at exactly $20M and rejects below", () => {
-        expect(minDollarVolume(candidate({ avgDollarVolumeUsd: 20e6 }), limits)).toBeUndefined();
-        expect(minDollarVolume(candidate({ avgDollarVolumeUsd: 19_990_000 }), limits)).toBe(
-            "average dollar volume $19.99M below $20M",
+    it("minDollarVolume passes at exactly $200M and rejects below", () => {
+        expect(minDollarVolume(candidate({ avgDollarVolumeUsd: 200e6 }), limits)).toBeUndefined();
+        expect(minDollarVolume(candidate({ avgDollarVolumeUsd: 199_990_000 }), limits)).toBe(
+            "average dollar volume $199.99M below $200M",
         );
     });
 

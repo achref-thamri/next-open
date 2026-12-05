@@ -83,7 +83,7 @@ export const riskSchema = zod
 export const universeSchema = zod.strictObject({
     minPriceUsd: zod.number().positive().default(5),
     minMarketCapUsd: zod.number().positive().default(2_000_000_000),
-    minAvgDollarVolumeUsd: zod.number().positive().default(20_000_000),
+    minAvgDollarVolumeUsd: zod.number().positive().default(200_000_000),
     avgVolumeDays: zod.int().min(5).max(60).default(20),
     maxCandidates: zod.int().positive().max(100).default(40),
 });

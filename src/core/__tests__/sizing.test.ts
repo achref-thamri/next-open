@@ -135,12 +135,13 @@ describe("bracketPrices", () => {
 });
 
 describe("stopFloor", () => {
-    it("widens a stop tighter than 2.5 typical daily moves", () => {
-        expect(stopFloor(0.03, 0.02)).toBeCloseTo(0.05);
+    it("widens a stop tighter than 3.5 typical daily moves", () => {
+        expect(stopFloor(0.03, 0.02)).toBeCloseTo(0.07);
     });
 
     it("keeps a stop that is already wide enough", () => {
         expect(stopFloor(0.08, 0.02)).toBe(0.08);
+        expect(stopFloor(0.07, 0.02)).toBe(0.07);
     });
 
     it("never widens past 25%", () => {

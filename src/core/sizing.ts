@@ -74,11 +74,11 @@ export function bracketPrices(
 }
 
 /** A stop closer than this many typical daily moves gets hit by ordinary noise. */
-const MIN_STOP_DAILY_MOVES = 2.5;
+const MIN_STOP_DAILY_MOVES = 3.5;
 const MAX_FLOOR = 0.25;
 
 /**
- * The model's stop-loss distance, widened to at least 2.5 typical daily moves (capped at 25%) so ordinary swings
+ * The model's stop-loss distance, widened to at least 3.5 typical daily moves (capped at 25%) so ordinary swings
  * don't stop a position out. A wider stop means a smaller position through the risk-per-trade rule.
  */
 export function stopFloor(stopLossPct: number, dailyVolatility: number | undefined): number {
