@@ -50,7 +50,7 @@ async function seedHistory(h: Harness): Promise<void> {
     await day("momentum", "2026-11-04", 10_300_000, [{ side: "sell", price: 11_000 }]);
     await day("claude_patient", "2026-11-03", 10_000_000);
     await day("claude_patient", "2026-11-04", 9_900_000);
-    // Added a day later; Time-exit AI has no simulated day yet.
+    // Added a day later; Time-exit LLM has no simulated day yet.
     await day("claude_close_stop", "2026-11-04", 10_000_000);
 }
 
@@ -72,10 +72,10 @@ describe("strategy comparison", () => {
             [
                 "🏁 Strategies since 2026-11-03 (2 trading days):",
                 "• Momentum rule: +3.0% · max drawdown 0.0% · 1 closed trade, 100% won",
-                "• AI (real paper account): +1.5% · max drawdown 0.0% · 0 closed trades",
+                "• LLM (real paper account): +1.5% · max drawdown 0.0% · 0 closed trades",
                 "• VT buy-and-hold: +0.5% · max drawdown 0.0%",
-                "• Close-stop AI (from 2026-11-04): +0.0% · max drawdown 0.0% · 0 closed trades",
-                "• Patient AI: -1.0% · max drawdown 1.0% · 0 closed trades",
+                "• Close-stop LLM (from 2026-11-04): +0.0% · max drawdown 0.0% · 0 closed trades",
+                "• Patient LLM: -1.0% · max drawdown 1.0% · 0 closed trades",
             ].join("\n"),
         );
     });
@@ -97,7 +97,7 @@ describe("pickScoreText", () => {
 
         expect(text).toBe(
             [
-                "🎯 AI buy picks vs the S&P 500:",
+                "🎯 LLM buy picks vs the S&P 500:",
                 "• after 5 trading days: +1.2% on average over 3 picks, 67% beat it",
                 "• after 20 trading days: no picks that old yet",
             ].join("\n"),

@@ -147,8 +147,8 @@ function demoReport(): string {
         since: days[0] ?? today,
         days: days.length,
         results: [
-            { name: "AI (real paper account)", isBenchmark: false, trades: 6, winRate: 4 / 6, ...stats(account) },
-            { name: "Patient AI", isBenchmark: false, trades: 2, winRate: 1 / 2, ...stats(patient) },
+            { name: "LLM (real paper account)", isBenchmark: false, trades: 6, winRate: 4 / 6, ...stats(account) },
+            { name: "Patient LLM", isBenchmark: false, trades: 2, winRate: 1 / 2, ...stats(patient) },
             { name: "Momentum rule", isBenchmark: false, trades: 9, winRate: 5 / 9, ...stats(momentum) },
             { name: "VT buy-and-hold", isBenchmark: true, trades: 0, winRate: undefined, ...stats(benchmark) },
         ],

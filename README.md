@@ -2,8 +2,8 @@
 
 [![CI](https://github.com/achref-thamri/next-open/actions/workflows/ci.yml/badge.svg)](https://github.com/achref-thamri/next-open/actions/workflows/ci.yml)
 
-Can an AI pick US stocks better than buying the whole market and holding it? Next Open tests that with a paper
-account. Every evening after the close it scans the market, asks an AI model what to trade, checks every proposal
+Can an LLM pick US stocks better than buying the whole market and holding it? Next Open tests that with a paper
+account. Every evening after the close it scans the market, asks an LLM what to trade, checks every proposal
 against hard risk rules in code, and places limit orders at the next open. It only goes live after beating a
 buy-and-hold benchmark under rules fixed before the first trade.
 
@@ -16,7 +16,7 @@ _Example messages on made-up data. Real results are under [Status](#status)._
 
 ## The idea
 
-The AI proposes and deterministic code decides what is allowed. The model never places an order itself: its answer
+The LLM proposes and deterministic code decides what is allowed. The model never places an order itself: its answer
 is validated, sized into whole shares and run through the risk rules, once in the evening and again against the live
 account just before the open. Every prompt, answer, risk decision and order is stored, so any trade can be explained
 later with `/why TICKER`.
@@ -24,14 +24,14 @@ later with `/why TICKER`.
 Results only count after fees and estimated Danish tax, and only against strategies that see the same data on the
 same days:
 
-| Strategy                | Trades                                                                        |
-| ----------------------- | ----------------------------------------------------------------------------- |
-| AI, real account        | The model's daily decisions, placed on the Alpaca paper account               |
-| Patient AI (virtual)    | Same model and data, told to hold for weeks; at most 3 orders a day           |
-| Momentum (virtual)      | No AI: the 5 best 3-month gainers still rising, rebalanced weekly             |
-| Close-stop AI (virtual) | The real account's picks, but the stop-loss is only checked at the close      |
-| Time-exit AI (virtual)  | The real account's picks, and anything still held after 28 days is sold       |
-| VT buy-and-hold         | The global stock ETF bought on day one and never sold (the benchmark to beat) |
+| Strategy                 | Trades                                                                        |
+| ------------------------ | ----------------------------------------------------------------------------- |
+| LLM, real account        | The model's daily decisions, placed on the Alpaca paper account               |
+| Patient LLM (virtual)    | Same model and data, told to hold for weeks; at most 3 orders a day           |
+| Momentum (virtual)       | No LLM: the 5 best 3-month gainers still rising, rebalanced weekly            |
+| Close-stop LLM (virtual) | The real account's picks, but the stop-loss is only checked at the close      |
+| Time-exit LLM (virtual)  | The real account's picks, and anything still held after 28 days is sold       |
+| VT buy-and-hold          | The global stock ETF bought on day one and never sold (the benchmark to beat) |
 
 The virtual portfolios are simulated from daily bars with the same order rules as the broker. The two exit-rule
 portfolios copy the real account's decisions instead of asking the model again, so they cost nothing extra and any
@@ -69,7 +69,7 @@ Times are New York time and follow the broker's calendar, so holidays and half d
 
 - **Liquid list**, weekly: every tradable US asset on Alpaca is cut down to listed common stocks above $5, with a
   market cap of at least $2B and $20M traded a day on average.
-- **Evening analysis**: 40 stocks go to the AI with the portfolio, a year of price data and headlines: the holdings,
+- **Evening analysis**: 40 stocks go to the LLM with the portfolio, a year of price data and headlines: the holdings,
   the strongest uptrends (best 6-month return while above the 200-day average) for half the rest, then stocks in the
   news and the day's unusual moves. Each stock also comes with the days left until its next earnings report, if one is
   due within three weeks. Its proposals are checked and sent to Telegram.
@@ -84,7 +84,7 @@ A job that can't start on time is reported and skipped, never run late on old pr
 | ------------- | --------------------------------------------------------------- |
 | `/status`     | Account, positions, open orders and pending approvals           |
 | `/report`     | Performance against the benchmark and the go-live checklist     |
-| `/why TICKER` | The AI's latest reasoning for a stock                           |
+| `/why TICKER` | The LLM's latest reasoning for a stock                          |
 | `/stop`       | Halt trading and cancel open orders (stop-losses stay in place) |
 | `/resume`     | Allow trading again                                             |
 | `/golive`     | Confirm live trading, once the go-live rules pass               |
@@ -93,7 +93,7 @@ The same list shows up in Telegram's command menu next to the message box, so yo
 Nobody else who finds the account sees it.
 
 Telegram also gets the evening proposals, the orders placed at the open, a daily summary and a Sunday report that
-compares every strategy. The Sunday report and `/report` also score every AI buy decision against the S&P 500 after
+compares every strategy. The Sunday report and `/report` also score every LLM buy decision against the S&P 500 after
 5 and 20 trading days, approved or not, which shows whether the picks are any good long before closed trades do. In
 live mode each order needs an Approve tap before 09:25.
 

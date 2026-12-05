@@ -65,7 +65,7 @@ const TIME_EXIT_DAYS = 28;
 export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
     {
         id: "claude_patient",
-        name: "Patient AI",
+        name: "Patient LLM",
         limits: (risk) => ({ ...risk, maxOrdersPerDay: Math.min(risk.maxOrdersPerDay, 3) }),
         decide: patientDecisions,
     },
@@ -87,14 +87,14 @@ export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
     },
     {
         id: "claude_close_stop",
-        name: "Close-stop AI",
+        name: "Close-stop LLM",
         limits: (risk) => risk,
         stopAtClose: true,
         decide: (_deps, ctx, _account, state) => Promise.resolve(copiedDecisions(ctx, state)),
     },
     {
         id: "claude_time_exit",
-        name: "Time-exit AI",
+        name: "Time-exit LLM",
         limits: (risk) => risk,
         decide: (_deps, ctx, account, state) => {
             const copied = copiedDecisions(ctx, state);
@@ -109,7 +109,7 @@ export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
     },
 ];
 
-/** The real account's buys, and its sells of what this portfolio holds. No extra AI call. */
+/** The real account's buys, and its sells of what this portfolio holds. No extra LLM call. */
 function copiedDecisions(ctx: ShadowContext, state: BrokerState): Decision[] {
     const held = new Set(state.positions.map((position) => position.ticker));
     return ctx.liveDecisions.filter(
@@ -220,7 +220,7 @@ async function openAccount(deps: AppDeps, strategy: StrategyId, ctx: ShadowConte
     return opened;
 }
 
-/** The patient AI variant: the same data and model, its own portfolio, and a patient style. */
+/** The patient LLM variant: the same data and model, its own portfolio, and a patient style. */
 async function patientDecisions(
     deps: AppDeps,
     ctx: ShadowContext,
