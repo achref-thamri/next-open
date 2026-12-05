@@ -120,7 +120,8 @@ docker compose logs -f
 
 - A nightly online backup of the SQLite database runs at 02:00 New York time into `BACKUP_DIR`; 14 days are kept.
 - Every Sunday at 12:30 the Mac copies the newest backup to `~/Backups/next-open` over the read-only key and keeps
-  the last 8 (`scripts/read-access/pull-backup.sh`, scheduled by `install.sh`).
+  the last 8 (`scripts/read-access/pull-backup.sh`, scheduled by `install.sh`). With a healthchecks.io URL in
+  `~/Backups/next-open/.ping-url` (weekly period), each run reports success or failure there.
 - The scheduler touches a heartbeat file every minute, and the Docker health check fails when it is older than
   three minutes.
 - `HEALTHCHECK_PING_URL` (for example healthchecks.io, with a 5-minute period) is pinged while the scheduler runs
