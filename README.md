@@ -12,7 +12,7 @@ buy-and-hold benchmark under rules fixed before the first trade.
   <img src="docs/images/telegram-report.png" width="400" alt="A /report reply in Telegram: returns, drawdown, the go-live checklist and every strategy compared">
 </p>
 
-_Example messages on made-up data. There are no real results yet._
+_Example messages on made-up data. Real results are under [Status](#status)._
 
 ## The idea
 
@@ -113,10 +113,11 @@ npm run dev                  # the scheduler and Telegram
 
 ## Status
 
-Paper trading on Alpaca since 30 October 2026. Filling the stock list within FMP's free quota took the first two
-weeks, so there are no trades to report yet. Going live needs at least three months of paper results that beat the
-benchmark after fees and tax, a drawdown no more than 5 points worse, and no unexplained failures in the last 30
-days.
+Paper trading on Alpaca since 30 October 2026. Filling the stock list within FMP's free quota took the first two weeks,
+and the account was reset to $2,900 on 11 November. The first trades went in on 13 November. By the close on 4 December
+it had placed 13 buys and 7 sells and was down 3.7%, level with the VT benchmark (also down 3.7%). Going live needs at
+least three months of paper results that beat the benchmark after fees and tax, a drawdown no more than 5 points worse,
+and no unexplained failures in the last 30 days.
 
 ## More
 
