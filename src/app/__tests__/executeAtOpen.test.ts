@@ -86,7 +86,7 @@ describe("executeAtOpen", () => {
             order?.legs.map((brokerOrder) => [brokerOrder.role, brokerOrder.stopPrice ?? brokerOrder.limitPrice]),
         ).toEqual([
             ["take_profit", 12_000],
-            ["stop_loss", 9_200],
+            ["stop_loss", 8_400],
         ]);
         expect(await statuses()).toEqual([["p1", "executed", 10]]);
         expect((await h.repos.orders.getByClientOrderId("no-p1"))?.proposalId).toBe("p1");

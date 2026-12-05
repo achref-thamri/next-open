@@ -23,6 +23,8 @@ import {
     CONTEXT_SYMBOLS,
     promptInput,
     sizeDecisions,
+    stopPrices,
+    withCloseStops,
     withStopFloors,
     withTimeStops,
 } from "./analysisShared.js";
@@ -274,13 +276,18 @@ async function decideAndPropose(input: DecideInput): Promise<{ result: JobResult
     );
 
     // The decisions table keeps the model's own answer; orders use stops widened to the volatility floor and
-    // sell stalled positions.
-    const decisions = withTimeStops(
-        withStopFloors(validation.decisions, history),
-        state.positions,
-        openDates,
-        asOf,
-        config.risk,
+    // sell stalled positions and those that closed below their stop.
+    const closes = new Map(
+        state.positions.map((position) => {
+            const bar = history.get(position.ticker)?.at(-1);
+            return [position.ticker, bar?.date === asOf ? bar.close : position.currentPrice] as const;
+        }),
+    );
+    const stops = stopPrices(await repos.proposals.list({ statuses: ["executed"] }), openDates);
+    const decisions = withCloseStops(
+        withTimeStops(withStopFloors(validation.decisions, history), state.positions, openDates, asOf, config.risk),
+        closes,
+        stops,
     );
     const proposals = await propose(deps, runId, tradeDate, decisions, shortlist, state);
     await repos.proposals.saveMany(proposals);

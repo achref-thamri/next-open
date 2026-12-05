@@ -30,7 +30,7 @@ same days:
 | Patient LLM (virtual)    | Same model and data, told to hold for weeks; at most 3 orders a day           |
 | Momentum (virtual)       | No LLM: the 5 best 3-month gainers still rising, rebalanced weekly            |
 | Close-stop LLM (virtual) | The real account's picks, but the stop-loss is only checked at the close      |
-| Time-exit LLM (virtual)  | The real account's picks, and anything still held after 28 days is sold       |
+| Time-exit LLM (virtual)  | The real account's picks with the old intraday stop; sells after 28 days      |
 | VT buy-and-hold          | The global stock ETF bought on day one and never sold (the benchmark to beat) |
 
 The virtual portfolios are simulated from daily bars with the same order rules as the broker. The two exit-rule
@@ -51,8 +51,10 @@ difference comes from the exit rule alone.
 | Holding time   | A position held 10 days is sold unless it is up at least 3%                     |
 | Instruments    | Long only, US common stocks, no margin, shorts, options or ETFs                 |
 
-A buy carries a stop-loss and a take-profit at the broker, both measured from the last close. The stop is at least
-3.5 times the stock's typical daily move (up to 25%), so ordinary swings don't trigger it. The limits are defaults in
+A buy carries a stop-loss and a take-profit, both measured from the last close. The stop is at least 3.5 times the
+stock's typical daily move (up to 25%), so ordinary swings don't trigger it, and it is checked against the close: a
+holding that closes at or below it is sold at the next open. The broker holds a second stop twice as far away (at
+most 50%) for a crash or a day the evening job doesn't run. The limits are defaults in
 [`src/config/schema.ts`](src/config/schema.ts) and can be changed with a settings file.
 
 ## What happens each day

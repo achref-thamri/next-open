@@ -96,7 +96,8 @@ or reject, and the reason is stored and shown in Telegram.
 Limits come from config (`src/config/schema.ts`), validated at startup. The defaults are sized for an account of
 about $3,000 ([ADR 0009](adr/0009-sized-for-a-small-account.md)). Before the rules, a buy's stop-loss is widened to at least 3.5 typical daily moves (capped at 25%); the decisions
 table keeps the model's own value. A holding bought 10 or more days ago that is up less than 3% is turned into a sell
-([ADR 0013](adr/0013-short-term-holding.md)). The evening also leaves out stocks
+([ADR 0013](adr/0013-short-term-holding.md)), and so is a holding that closed at or below its stop-loss, taken from
+its latest buy proposal ([ADR 0015](adr/0015-stop-loss-on-the-close.md)). The evening also leaves out stocks
 whose single share costs more than a full position, since they could never be bought. Any reserved cash (`reservedCashUsd`) is
 taken off the account when it is read from the broker, before sizing and every rule.
 
@@ -119,7 +120,8 @@ Next to the real (paper) account, virtual portfolios start with the same capital
 evening: `claude_patient` (a second prompt that favours few trades and long holds), `momentum` (a weekly rule-based
 rebalance, no LLM, as many equal positions as the limits allow), two exit-rule variants that copy the real account's
 decisions without another LLM call (`claude_close_stop` checks the stop-loss only at the close, `claude_time_exit`
-sells anything held more than 28 days), and a VT buy-and-hold benchmark. A portfolio added later is reported from its
+keeps the stop-loss at the broker during the day, as the real account did before ADR 0015, and sells anything held
+more than 28 days), and a VT buy-and-hold benchmark. A portfolio added later is reported from its
 own first day. `core/simulation.ts` fills their orders from the next day's bars
 (limit vs open, stop before target on the same day, gaps). Daily and weekly reports compare all of them, after fees
 and estimated Danish tax, so the paper period answers whether the LLM adds anything over a simple rule.
