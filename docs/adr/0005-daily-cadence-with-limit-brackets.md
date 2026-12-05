@@ -29,3 +29,5 @@ by phone. Overnight news can gap a stock far from the price the decision was bas
   13 Nov CSCO filled at $100.47 with a 7% stop that was really 4.6%, and it was sold two hours later. The fill
   price isn't known when the bracket is placed, so the previous close is the closest stand-in. Both legs still stay
   at least a cent away from the limit, which Alpaca requires.
+- 2026-12-05: the bracket's stop leg sits twice as far from the previous close as the stop-loss (at most 50%). The
+  stop-loss itself is checked against the close in the evening ([ADR 0015](0015-stop-loss-on-the-close.md)).

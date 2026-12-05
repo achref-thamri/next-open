@@ -111,6 +111,59 @@ describe("runEveningAnalysis", () => {
         expect(proposal?.reasoning).toMatch(/^Held 13 days at \+0\.0%/);
     });
 
+    it("sells a holding that closed at its stop-loss even when the model holds it", async () => {
+        // BBB was bought on 30 Oct with a 2% stop from a $100 close, and closed at $98 today.
+        h.broker.seedPosition(toTicker("BBB"), 50, cents(10_000));
+        await h.repos.fills.saveMany([
+            {
+                id: "f1",
+                orderId: "o1",
+                ticker: toTicker("BBB"),
+                side: "buy",
+                qty: 50,
+                price: cents(10_000),
+                fee: cents(0),
+                date: toTradingDate("2026-10-30"),
+                time: new Date("2026-10-30T13:30:00Z"),
+            },
+        ]);
+        await h.repos.runs.start({
+            id: "old-run",
+            type: "evening_analysis",
+            tradeDate: toTradingDate("2026-10-29"),
+            startedAt: new Date("2026-10-29T20:30:00Z"),
+        });
+        await h.repos.proposals.saveMany([
+            {
+                id: "old-buy",
+                runId: "old-run",
+                tradeDate: toTradingDate("2026-10-30"),
+                ticker: toTicker("BBB"),
+                side: "buy",
+                requestedQty: 50,
+                qty: 50,
+                limitPrice: cents(10_100),
+                previousClose: cents(10_000),
+                targetWeight: 0.05,
+                stopLossPct: 0.02,
+                takeProfitPct: 0.1,
+                confidence: 3,
+                reasoning: "Uptrend.",
+                status: "executed",
+                riskNotes: [],
+            },
+        ]);
+        h.llm.respondWith(llmOutput(decision("BBB", { action: "hold", targetWeight: 0.05 })));
+
+        await runEveningAnalysis(h);
+
+        const [proposal] = await h.repos.proposals.list({ tradeDate: NEXT });
+        expect(proposal).toMatchObject({ ticker: "BBB", side: "sell", qty: 50 });
+        expect(proposal?.reasoning).toBe(
+            "Closed at $98.00, at or below its stop-loss of $98.00, so it is sold at the open.",
+        );
+    });
+
     it("tells the model how many days until a candidate's next earnings report", async () => {
         h.earnings.reports.set(toTicker("AAA"), toTradingDate("2026-11-05"));
         h.llm.respondWith(llmOutput());

@@ -18,3 +18,4 @@ Short records of decisions that shape the code: the context, what was decided, a
 | [0012](0012-earnings-dates-in-the-prompt.md)        | Earnings dates in the prompt                              |
 | [0013](0013-short-term-holding.md)                  | Short-term holding with a time limit                      |
 | [0014](0014-backtest-of-the-rules.md)               | Larger stocks and wider stops, from a backtest            |
+| [0015](0015-stop-loss-on-the-close.md)              | The stop-loss is checked on the close                     |

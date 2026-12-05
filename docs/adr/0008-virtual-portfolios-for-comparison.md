@@ -28,3 +28,6 @@ estimated tax.
   the usual brackets and sells anything held more than 28 days. They copy what the model decided, approved or not, and
   they start on their own first evening, so the reports label them with that date.
 - Simulated fills from daily bars are approximate; the real account is the reference for execution quality.
+- 5 December 2026: the real account now checks its stop-loss on the close too, and sells at the next open
+  ([ADR 0015](0015-stop-loss-on-the-close.md)). `claude_time_exit` still keeps the stop at the broker during the
+  day, so it shows what the old rule would have done.

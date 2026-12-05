@@ -1,6 +1,6 @@
 import { cents, formatCents } from "../core/money.js";
 import { haltOf, LOSS_STOP_REASON, runRiskChecks, simulatePortfolio, type OrderRequest } from "../core/risk/index.js";
-import { bracketPrices } from "../core/sizing.js";
+import { backstopPct, bracketPrices } from "../core/sizing.js";
 import { tradingDateOf, type OrderIntent, type Proposal, type Ticker, type TradingDate } from "../core/types.js";
 import type { SecurityFacts } from "../core/universe/filters.js";
 import { PermanentError } from "../lib/errors.js";
@@ -201,7 +201,12 @@ function messageOf(error: unknown): string {
 function orderIntent(proposal: Proposal): OrderIntent {
     const legs =
         proposal.side === "buy" && proposal.stopLossPct !== undefined && proposal.takeProfitPct !== undefined
-            ? bracketPrices(proposal.previousClose, proposal.limitPrice, proposal.stopLossPct, proposal.takeProfitPct)
+            ? bracketPrices(
+                  proposal.previousClose,
+                  proposal.limitPrice,
+                  backstopPct(proposal.stopLossPct),
+                  proposal.takeProfitPct,
+              )
             : undefined;
     return {
         clientOrderId: clientOrderId(proposal.id),

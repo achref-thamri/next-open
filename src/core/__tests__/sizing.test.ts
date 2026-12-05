@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cents } from "../money.js";
-import { bracketPrices, limitPrice, oneShareFits, sizeOrder, stopFloor } from "../sizing.js";
+import { backstopPct, bracketPrices, limitPrice, oneShareFits, sizeOrder, stopFloor } from "../sizing.js";
 
 const equity = cents(10_000_000); // $100,000
 
@@ -131,6 +131,16 @@ describe("bracketPrices", () => {
             stopLossPrice: 9_500,
             takeProfitPrice: 10_301,
         });
+    });
+});
+
+describe("backstopPct", () => {
+    it("puts the broker's stop twice as far as the stop-loss", () => {
+        expect(backstopPct(0.08)).toBeCloseTo(0.16);
+    });
+
+    it("never goes past 50%", () => {
+        expect(backstopPct(0.3)).toBe(0.5);
     });
 });
 

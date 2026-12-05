@@ -1,6 +1,6 @@
 import { shortPercent } from "../core/format.js";
 import { formatCents, multiplyCents } from "../core/money.js";
-import { bracketPrices } from "../core/sizing.js";
+import { backstopPct, bracketPrices } from "../core/sizing.js";
 import type { Proposal } from "../core/types.js";
 
 /** One proposal for Telegram: what, how much, at what price, why, and any risk adjustments. */
@@ -16,8 +16,9 @@ export function proposalText(p: Proposal): string {
             p.stopLossPct,
             p.takeProfitPct,
         );
+        const backstop = bracketPrices(p.previousClose, p.limitPrice, backstopPct(p.stopLossPct), p.takeProfitPct);
         lines.push(
-            `Stop ${formatCents(stopLossPrice)} (−${shortPercent(p.stopLossPct)}) · target ${formatCents(takeProfitPrice)} (+${shortPercent(p.takeProfitPct)})`,
+            `Stop on a close ≤ ${formatCents(stopLossPrice)} (−${shortPercent(p.stopLossPct)}), broker stop ${formatCents(backstop.stopLossPrice)} · target ${formatCents(takeProfitPrice)} (+${shortPercent(p.takeProfitPct)})`,
         );
     }
     lines.push(p.reasoning);

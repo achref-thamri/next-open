@@ -73,6 +73,18 @@ export function bracketPrices(
     };
 }
 
+/** The broker's stop leg sits this many stop distances below the previous close, at most 50%. */
+const BACKSTOP_MULTIPLE = 2;
+const MAX_BACKSTOP = 0.5;
+
+/**
+ * Distance of the broker's stop-loss leg. The stop itself is checked against the close in the evening
+ * (`withCloseStops`); the leg only catches a crash, or a day the evening job doesn't run.
+ */
+export function backstopPct(stopLossPct: number): number {
+    return Math.max(stopLossPct, Math.min(MAX_BACKSTOP, BACKSTOP_MULTIPLE * stopLossPct));
+}
+
 /** A stop closer than this many typical daily moves gets hit by ordinary noise. */
 const MIN_STOP_DAILY_MOVES = 3.5;
 const MAX_FLOOR = 0.25;

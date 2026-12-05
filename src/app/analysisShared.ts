@@ -1,6 +1,6 @@
 import type { RiskLimits } from "../config/schema.js";
 import { shortPercent, signedPercent } from "../core/format.js";
-import { centsToDollars, type Cents } from "../core/money.js";
+import { centsToDollars, formatCents, multiplyCents, type Cents } from "../core/money.js";
 import type { OrderRequest } from "../core/risk/index.js";
 import { limitPrice, sizeOrder, stopFloor } from "../core/sizing.js";
 import {
@@ -10,6 +10,7 @@ import {
     type DailyBar,
     type Decision,
     type Position,
+    type Proposal,
     type Ticker,
     type TradingDate,
 } from "../core/types.js";
@@ -239,5 +240,46 @@ export function withTimeStops(
     return decisions.map((decision) => {
         const reasoning = stalled.get(decision.ticker);
         return reasoning === undefined ? decision : { ...decision, action: "sell", targetWeight: 0, reasoning };
+    });
+}
+
+/**
+ * The stop-loss price of each holding: the previous close times one minus the stop distance, from the latest buy
+ * proposal placed since the position was opened.
+ */
+export function stopPrices(
+    proposals: readonly Proposal[],
+    openDates: ReadonlyMap<Ticker, TradingDate>,
+): Map<Ticker, Cents> {
+    const stops = new Map<Ticker, Cents>();
+    const sorted = [...proposals].sort((a, b) => (a.tradeDate < b.tradeDate ? -1 : a.tradeDate > b.tradeDate ? 1 : 0));
+    for (const proposal of sorted) {
+        const opened = openDates.get(proposal.ticker);
+        if (proposal.side !== "buy" || proposal.stopLossPct === undefined || opened === undefined) continue;
+        if (proposal.tradeDate < opened) continue;
+        stops.set(proposal.ticker, multiplyCents(proposal.previousClose, 1 - proposal.stopLossPct, "down"));
+    }
+    return stops;
+}
+
+/**
+ * Sells holdings that closed at or below their stop-loss, at the next open. A dip during the day that recovers by
+ * the close doesn't count; the broker's stop leg sits further away (`backstopPct`) for crashes.
+ */
+export function withCloseStops(
+    decisions: readonly Decision[],
+    closes: ReadonlyMap<Ticker, Cents>,
+    stops: ReadonlyMap<Ticker, Cents>,
+): Decision[] {
+    return decisions.map((decision) => {
+        const close = closes.get(decision.ticker);
+        const stop = stops.get(decision.ticker);
+        if (close === undefined || stop === undefined || close > stop) return decision;
+        return {
+            ...decision,
+            action: "sell",
+            targetWeight: 0,
+            reasoning: `Closed at ${formatCents(close)}, at or below its stop-loss of ${formatCents(stop)}, so it is sold at the open.`,
+        };
     });
 }
