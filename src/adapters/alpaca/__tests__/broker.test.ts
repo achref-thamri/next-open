@@ -217,6 +217,32 @@ describe("AlpacaBroker", () => {
             expect(calls[0]?.query.get("nested")).toBe("true");
         });
 
+        it("lists the legs of filled brackets under their entry, the held stop-loss included", async () => {
+            const { broker: b, calls } = broker({
+                "GET /v2/orders": (call) => ({
+                    body:
+                        call.query.get("status") === "open"
+                            ? fixture("orders-open-filled-brackets.json")
+                            : fixture("orders-all-filled-brackets.json"),
+                }),
+            });
+
+            const orders = await b.listOpenOrders();
+
+            expect(orders.map((order) => [order.ticker, order.role, order.status])).toEqual([
+                ["APPN", "entry", "filled"],
+                ["APPN", "entry", "filled"],
+            ]);
+            expect(orders.flatMap((order) => order.legs.map((leg) => [leg.role, leg.status]))).toEqual([
+                ["take_profit", "open"],
+                ["stop_loss", "open"],
+                ["take_profit", "open"],
+                ["stop_loss", "open"],
+            ]);
+            expect(calls[1]?.query.get("status")).toBe("all");
+            expect(calls[1]?.query.get("symbols")).toBe("APPN");
+        });
+
         it("treats cancelling a finished order as a no-op", async () => {
             const { broker: b } = broker({
                 "DELETE /v2/orders/abc": () => ({ status: 422, body: { message: "order is not cancelable" } }),
