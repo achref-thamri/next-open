@@ -119,6 +119,8 @@ docker compose logs -f
 ## Backups and monitoring
 
 - A nightly online backup of the SQLite database runs at 02:00 New York time into `BACKUP_DIR`; 14 days are kept.
+- Every Sunday at 12:30 the Mac copies the newest backup to `~/Backups/next-open` over the read-only key and keeps
+  the last 8 (`scripts/read-access/pull-backup.sh`, scheduled by `install.sh`).
 - The scheduler touches a heartbeat file every minute, and the Docker health check fails when it is older than
   three minutes.
 - `HEALTHCHECK_PING_URL` (for example healthchecks.io, with a 5-minute period) is pinged while the scheduler runs
@@ -127,10 +129,11 @@ docker compose logs -f
 
 ## Read-only access
 
-[`scripts/read-access/`](../scripts/read-access/) sets up a second SSH key that can only run one read-only SQL query
-or read the container logs. It's for monitoring and debugging with a key that can't change anything:
+[`scripts/read-access/`](../scripts/read-access/) sets up a second SSH key that can only run one read-only SQL query,
+read the container logs or fetch the newest backup. It's for monitoring and debugging with a key that can't change anything:
 
 ```sh
 echo "select type, status, started_at from runs order by started_at desc limit 5" | ssh next-open-read no-db-read
 ssh next-open-read no-logs 2h
+ssh next-open-read no-backup > next-open.db
 ```
