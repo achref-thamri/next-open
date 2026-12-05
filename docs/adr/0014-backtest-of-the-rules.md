@@ -60,7 +60,10 @@ Median of 20 seeds, January 2017 to 4 December 2026, 0.1% slippage a side:
 - About 600 of the roughly 1,800 liquid stocks pass, down from all of them. The momentum and patient portfolios use
   the same list, so the comparison stays fair.
 - Wider stops mean smaller positions through the 2% risk rule, so the account holds a little more cash.
-- Even with both changes the backtest only roughly matches VT. It doesn't beat it. 2026 has been a bad year for
+- Even with both changes the backtest only roughly matches VT. It doesn't beat it.
+- The settings next to the chosen ones ($100M and $500M, 3 and 4 daily moves, with the close stop from ADR 0015)
+  all beat the current rules in both periods, with a Sharpe of 0.73 to 1.10 in 2017-2020 and 0.36 to 0.75 since 2021. $200M with 3.5 moves was the best of them out of sample, so part of its result is luck: expect something
+  nearer the middle of that range, a Sharpe around 0.5 since 2021, which is below VT's 0.72. 2026 has been a bad year for
   every variant (about -8% to -12% against VT's +7%), which fits the live losses.
 - The test can't say anything about the model's own picks; the go-live gate still measures those. Market caps
   aren't available historically, so the backtest uses dollar volume alone, and old prices are split-adjusted, which
