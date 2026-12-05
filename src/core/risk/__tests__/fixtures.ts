@@ -17,7 +17,7 @@ export function security(ticker: string, overrides: Partial<SecurityFacts> = {})
         exchange: "NYSE",
         kind: "common_stock",
         close: cents(10_000),
-        avgDollarVolumeUsd: 1e8,
+        avgDollarVolumeUsd: 5e8,
         marketCapUsd: 1e10,
         ...overrides,
     };

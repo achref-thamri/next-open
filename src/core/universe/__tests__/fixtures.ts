@@ -14,7 +14,7 @@ export function candidate(overrides: Partial<Omit<Candidate, "ticker">> & { tick
         close: cents(18_000),
         changePct: 0.01,
         relativeVolume: 1,
-        avgDollarVolumeUsd: 50_000_000,
+        avgDollarVolumeUsd: 500_000_000,
         marketCapUsd: 10_000_000_000,
         isHolding: false,
         inNews: false,

@@ -133,7 +133,7 @@ from the shortlist.
 0 with "sell" exits the position. For "hold" give the current weight.
   - confidence: 1 (low) to 5 (high).
   - stopLossPct and takeProfitPct: distance from the entry price as fractions (0.08 = 8%), used for the \
-protective orders of buys. Set the stop at 2.5 to 4 times the stock's dailyVolatility, so normal swings don't \
+protective orders of buys. Set the stop at 3.5 to 5 times the stock's dailyVolatility, so normal swings don't \
 trigger it; code widens anything tighter. Set the take-profit at a gain the stock can reach in one to two weeks, \
 usually 1.5 to 2 times the stop distance.
   - horizonDays: expected holding period in trading days.

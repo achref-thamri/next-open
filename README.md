@@ -52,7 +52,7 @@ difference comes from the exit rule alone.
 | Instruments    | Long only, US common stocks, no margin, shorts, options or ETFs                 |
 
 A buy carries a stop-loss and a take-profit at the broker, both measured from the last close. The stop is at least
-2.5 times the stock's typical daily move (up to 25%), so ordinary swings don't trigger it. The limits are defaults in
+3.5 times the stock's typical daily move (up to 25%), so ordinary swings don't trigger it. The limits are defaults in
 [`src/config/schema.ts`](src/config/schema.ts) and can be changed with a settings file.
 
 ## What happens each day
@@ -68,7 +68,7 @@ flowchart LR
 Times are New York time and follow the broker's calendar, so holidays and half days need no special code.
 
 - **Liquid list**, weekly: every tradable US asset on Alpaca is cut down to listed common stocks above $5, with a
-  market cap of at least $2B and $20M traded a day on average.
+  market cap of at least $2B and $200M traded a day on average.
 - **Evening analysis**: 40 stocks go to the LLM with the portfolio, a year of price data and headlines: the holdings,
   the strongest uptrends (best 6-month return while above the 200-day average) for half the rest, then stocks in the
   news and the day's unusual moves. Each stock also comes with the days left until its next earnings report, if one is

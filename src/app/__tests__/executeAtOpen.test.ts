@@ -43,7 +43,7 @@ async function seed(h: Harness, proposals: Proposal[]): Promise<void> {
                 close: cents(10_000),
                 changePct: 0,
                 relativeVolume: 1,
-                avgDollarVolumeUsd: 1e8,
+                avgDollarVolumeUsd: 5e8,
                 marketCapUsd: 1e10,
                 isHolding: false,
                 inNews: false,
