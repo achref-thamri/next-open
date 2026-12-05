@@ -71,7 +71,7 @@ export function copyUniverseCache(from: string, into: Db): void {
 }
 
 /**
- * One evening analysis with real market data, news and the AI model, but a fake $2,900 broker and no Telegram.
+ * One evening analysis with real market data, news and the LLM, but a fake $2,900 broker and no Telegram.
  * Usage: npm run dry-run [-- [--quick] [YYYY-MM-DD]]   (default date: the latest trading day that has closed)
  *
  * The first run builds the liquid list in a separate cache database (data/dry-run-cache.db). That takes a few

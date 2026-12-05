@@ -30,7 +30,7 @@ export function momentumRules(limits: {
 }
 
 /**
- * A plain momentum rule, no AI: rank eligible stocks by 3-month return (1-month return must also be positive,
+ * A plain momentum rule, no LLM: rank eligible stocks by 3-month return (1-month return must also be positive,
  * so the trend is intact), sell holdings that dropped out of the top `keepWithin`, buy the best-ranked stocks
  * not held until `positions` are filled. Ties break by ticker.
  */

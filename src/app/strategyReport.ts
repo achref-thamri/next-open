@@ -47,7 +47,7 @@ export async function compareStrategies(
     const realFills = (await repos.fills.list()).filter((brokerFill) => brokerFill.date >= since);
     const results: StrategyResult[] = [
         result(
-            "AI (real paper account)",
+            "LLM (real paper account)",
             real.map((snapshot) => snapshot.equity),
             realFills,
         ),
@@ -113,7 +113,7 @@ const PICK_INDEX = toTicker("SPY");
 const MAX_PICKS = 1_000;
 
 /**
- * How the AI's buy decisions did against the S&P 500 after 5 and 20 trading days, approved or not. This judges the
+ * How the LLM's buy decisions did against the S&P 500 after 5 and 20 trading days, approved or not. This judges the
  * picks themselves, apart from sizing, stops and fills, and builds up much faster than closed trades.
  */
 async function pickScores(deps: Pick<AppDeps, "repos" | "marketData" | "clock">): Promise<PickScore[]> {
@@ -132,7 +132,7 @@ async function pickScores(deps: Pick<AppDeps, "repos" | "marketData" | "clock">)
 
 export function pickScoreText(scores: readonly PickScore[]): string | undefined {
     if (scores.length === 0) return undefined;
-    const lines = ["🎯 AI buy picks vs the S&P 500:"];
+    const lines = ["🎯 LLM buy picks vs the S&P 500:"];
     for (const s of scores) {
         lines.push(
             s.picks === 0

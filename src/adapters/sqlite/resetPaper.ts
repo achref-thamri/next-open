@@ -1,7 +1,7 @@
 import type { Db } from "./db.js";
 
 /**
- * Trading history, children before parents. Runs, AI calls, candidates, other settings, profiles, the liquid list and
+ * Trading history, children before parents. Runs, LLM calls, candidates, other settings, profiles, the liquid list and
  * API usage stay: they say nothing about the account's size, and the profiles take days of FMP budget to rebuild.
  */
 const HISTORY_TABLES = [

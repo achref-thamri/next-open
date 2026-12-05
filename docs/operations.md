@@ -16,7 +16,7 @@ Copy `.env.example` to `.env` and fill it in. Each line there says what it is fo
 Next Open checks the config at startup and refuses to start if anything is wrong, listing every problem at once.
 
 `ANTHROPIC_MODEL` defaults to `claude-sonnet-5-5`. Next Open refuses to start with a model that has no price in
-`PRICES` (`src/adapters/anthropic/llm.ts`), so the AI cost figures are never silently 0.
+`PRICES` (`src/adapters/anthropic/llm.ts`), so the LLM cost figures are never silently 0.
 
 ## Settings
 
@@ -70,7 +70,7 @@ size, outside market hours:
     ```
 
 The script deletes equity snapshots, proposals, orders, fills, decisions, the virtual portfolios and the virtual
-benchmark position (the next end-of-day buys it again with the new balance), and keeps the other settings, runs, AI calls, the liquid list and the cached company profiles. It refuses to run in live mode. The
+benchmark position (the next end-of-day buys it again with the new balance), and keeps the other settings, runs, LLM calls, the liquid list and the cached company profiles. It refuses to run in live mode. The
 go-live clock starts again from the first snapshot after the reset.
 
 ## Scripts
@@ -87,13 +87,13 @@ go-live clock starts again from the first snapshot after the reset.
 
 ## Dry run
 
-`npm run dry-run` runs one evening analysis against real market data, news and the AI, with a fake $2,900 broker
+`npm run dry-run` runs one evening analysis against real market data, news and the LLM, with a fake $2,900 broker
 and messages printed instead of sent. It takes an optional date (`npm run dry-run -- 2026-11-06`); the default is
 the latest trading day that has closed.
 
 The first run builds the liquid list in a separate cache database, `data/dry-run-cache.db`. Within FMP's free quota
 that takes a few days, so rerun it daily until the list is complete. `--quick` skips the list and uses 30 large US
-stocks instead, for a same-day check. The cost of the AI call is printed at the end.
+stocks instead, for a same-day check. The cost of the LLM call is printed at the end.
 
 ## Deployment
 

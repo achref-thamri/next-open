@@ -114,7 +114,7 @@ async function analyse(deps: AppDeps, runId: string, asOf: TradingDate, tradeDat
         records.push({ candidate, passed: result.pass, rejectReason: result.pass ? undefined : result.reason });
         candidates.set(ticker, candidate);
         if (result.pass) eligible.push(candidate);
-        // A stock whose single share costs more than a full position could never be bought, so the AI is not shown it.
+        // A stock whose single share costs more than a full position could never be bought, so the LLM is not shown it.
         const fits = oneShareFits(candidate.close, state.account.equity, config.risk.maxPositionWeight);
         if (isHolding || (result.pass && fits)) pool.push(candidate);
     }
@@ -213,7 +213,7 @@ interface DecideInput {
     earnings: Map<Ticker, TradingDate>;
 }
 
-/** The real strategy: prompt, AI call, validation, proposals and the owner's notification. */
+/** The real strategy: prompt, LLM call, validation, proposals and the owner's notification. */
 async function decideAndPropose(input: DecideInput): Promise<{ result: JobResult; decisions: Decision[] }> {
     const {
         deps,

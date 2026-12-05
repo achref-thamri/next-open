@@ -135,7 +135,7 @@ describe("AnthropicLlm", () => {
         expect((await llm(other).adapter.decide(prompt)).call.costUsd).toBeCloseTo(0.0394, 6);
     });
 
-    it("refuses a configured model without a price, so AI costs never read 0", () => {
+    it("refuses a configured model without a price, so LLM costs never read 0", () => {
         expect(
             () =>
                 new AnthropicLlm({

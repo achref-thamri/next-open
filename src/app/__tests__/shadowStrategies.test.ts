@@ -48,7 +48,7 @@ describe("virtual strategies", () => {
         ]);
     });
 
-    it("asks the AI separately for the patient portfolio, with its own style", async () => {
+    it("asks the LLM separately for the patient portfolio, with its own style", async () => {
         await runEveningAnalysis(h);
 
         expect(h.llm.prompts.map(isPatient)).toEqual([false, true]);
@@ -79,7 +79,7 @@ describe("virtual strategies", () => {
         expect(await h.repos.shadow.pendingOrders("claude_time_exit", NEXT)).toEqual([]);
     });
 
-    it("copies the real account's buys into the exit-rule portfolios without another AI call", async () => {
+    it("copies the real account's buys into the exit-rule portfolios without another LLM call", async () => {
         await runEveningAnalysis(h);
 
         expect(h.llm.prompts).toHaveLength(2);
