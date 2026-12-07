@@ -190,6 +190,14 @@ export class AlpacaBroker implements Broker {
         return [...open.filter((order) => !isLeg(order)), ...withOpenLegs].map((order) => toBrokerOrder(order));
     }
 
+    async replaceOrder(orderId: string, change: { limitPrice: Cents; clientOrderId?: string }): Promise<BrokerOrder> {
+        const order = await this.client.trading(`/v2/orders/${encodeURIComponent(orderId)}`, orderSchema, {
+            method: "PATCH",
+            body: { limit_price: dollars(change.limitPrice), client_order_id: change.clientOrderId },
+        });
+        return toBrokerOrder(order);
+    }
+
     async cancelOrder(orderId: string): Promise<void> {
         try {
             await this.client.trading(`/v2/orders/${encodeURIComponent(orderId)}`, zod.unknown(), { method: "DELETE" });
@@ -198,7 +206,7 @@ export class AlpacaBroker implements Broker {
             if (error instanceof HttpError && error.status === 422) return;
             throw error;
         }
-        // Alpaca cancels in the background and keeps the shares reserved until it has.
+        // Alpaca cancels in the background, so the caller would otherwise read a status that is about to change.
         for (let check = 1; check <= CANCEL_CHECKS; check++) {
             const order = await this.client.trading(`/v2/orders/${encodeURIComponent(orderId)}`, orderSchema);
             if (!isOpenStatus(order)) return;
@@ -252,14 +260,17 @@ export class AlpacaBroker implements Broker {
     }
 }
 
+function dollars(amount: Cents): string {
+    return centsToDollars(amount).toFixed(2);
+}
+
 function orderBody(intent: OrderIntent): Record<string, unknown> {
-    const price = (amount: Cents) => centsToDollars(amount).toFixed(2);
     const base = {
         symbol: intent.ticker,
         qty: String(intent.qty),
         side: intent.side,
         type: "limit",
-        limit_price: price(intent.limitPrice),
+        limit_price: dollars(intent.limitPrice),
         client_order_id: intent.clientOrderId,
     };
     if (intent.side === "sell") return { ...base, time_in_force: "day", order_class: "simple" };
@@ -270,8 +281,8 @@ function orderBody(intent: OrderIntent): Record<string, unknown> {
         ...base,
         time_in_force: "gtc",
         order_class: "bracket",
-        take_profit: { limit_price: price(intent.takeProfitPrice) },
-        stop_loss: { stop_price: price(intent.stopLossPrice) },
+        take_profit: { limit_price: dollars(intent.takeProfitPrice) },
+        stop_loss: { stop_price: dollars(intent.stopLossPrice) },
     };
 }
 

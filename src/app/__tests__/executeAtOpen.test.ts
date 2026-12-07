@@ -55,6 +55,20 @@ async function seed(h: Harness, proposals: Proposal[]): Promise<void> {
     await h.repos.proposals.saveMany(proposals);
 }
 
+/** A filled bracket buy of `qty` shares: take-profit $120, stop-loss $90. */
+async function bracket(h: Harness, ticker: string, qty: number, clientOrderId = "no-old"): Promise<void> {
+    await h.broker.placeOrder({
+        clientOrderId,
+        ticker: toTicker(ticker),
+        side: "buy",
+        qty,
+        limitPrice: cents(10_000),
+        stopLossPrice: cents(9_000),
+        takeProfitPrice: cents(12_000),
+    });
+    h.broker.partialFill(clientOrderId, qty);
+}
+
 describe("executeAtOpen", () => {
     let h: Harness;
     const statuses = async () =>
@@ -93,18 +107,9 @@ describe("executeAtOpen", () => {
         expect(h.notifier.texts()[0]).toContain("🟢 buy 10 AAA at ≤ $101.00");
     });
 
-    it("places sells before buys and cancels the position's bracket legs first", async () => {
+    it("places sells before buys, selling bracketed shares through their take-profit", async () => {
         h.broker.seedPosition(toTicker("BBB"), 20, cents(10_000));
-        await h.broker.placeOrder({
-            clientOrderId: "no-old",
-            ticker: toTicker("BBB"),
-            side: "buy",
-            qty: 5,
-            limitPrice: cents(10_000),
-            stopLossPrice: cents(9_000),
-            takeProfitPrice: cents(12_000),
-        });
-        h.broker.openMarket(new Map([[toTicker("BBB"), cents(10_000)]]));
+        await bracket(h, "BBB", 5);
         await seed(h, [
             proposal("p1", "AAA"),
             proposal("p2", "BBB", { side: "sell", qty: 25, stopLossPct: undefined, takeProfitPct: undefined }),
@@ -113,12 +118,22 @@ describe("executeAtOpen", () => {
         await executeAtOpen(h);
 
         const placed = h.broker.allOrders().filter((brokerOrder) => brokerOrder.clientOrderId !== "no-old");
-        expect(placed.map((brokerOrder) => [brokerOrder.clientOrderId, brokerOrder.side])).toEqual([
-            ["no-p2", "sell"],
-            ["no-p1", "buy"],
+        expect(placed.map((brokerOrder) => [brokerOrder.clientOrderId, brokerOrder.side, brokerOrder.qty])).toEqual([
+            ["no-p2", "sell", 20],
+            ["no-p1", "buy", 10],
         ]);
         const old = h.broker.allOrders().find((brokerOrder) => brokerOrder.clientOrderId === "no-old");
-        expect(old?.legs.map((brokerOrder) => brokerOrder.status)).toEqual(["canceled", "canceled"]);
+        expect(old?.legs.map((leg) => [leg.clientOrderId, leg.limitPrice ?? leg.stopPrice, leg.status])).toEqual([
+            ["no-p2-2", 10_100, "open"],
+            ["no-old-sl", 9_000, "open"],
+        ]);
+        expect(await h.repos.orders.getByClientOrderId("no-p2-2")).toMatchObject({
+            role: "exit",
+            qty: 5,
+            limitPrice: 10_100,
+            takeProfitPrice: 12_000,
+        });
+        expect(h.notifier.texts()[0]).toContain("🔴 sell 25 BBB at ≥ $101.00");
     });
 
     it("does not resend orders after a crash", async () => {
@@ -253,45 +268,63 @@ describe("executeAtOpen", () => {
     });
 
     it.each<[string, Error, string]>([
-        ["refused", new PermanentError("asset not tradable"), "⛔ sell BBB refused by the broker: asset not tradable"],
+        [
+            "refused",
+            new PermanentError("order is not replaceable"),
+            "⛔ sell BBB refused by the broker: order is not replaceable",
+        ],
         ["errored", new TransientError("connection reset"), "⚠️ sell BBB not placed: connection reset"],
-    ])(
-        "warns that the position has no stop-loss when a sell is %s after its legs were cancelled",
-        async (_, error, line) => {
-            h.broker.seedPosition(toTicker("BBB"), 20, cents(10_000));
-            await h.broker.placeOrder({
-                clientOrderId: "no-old",
-                ticker: toTicker("BBB"),
-                side: "buy",
-                qty: 5,
-                limitPrice: cents(10_000),
-                stopLossPrice: cents(9_000),
-                takeProfitPrice: cents(12_000),
-            });
-            h.broker.openMarket(new Map([[toTicker("BBB"), cents(10_000)]]));
-            await seed(h, [
-                proposal("p1", "BBB", { side: "sell", qty: 25, stopLossPct: undefined, takeProfitPct: undefined }),
-            ]);
-            h.broker.failures.failNext("placeOrder", error);
-
-            await executeAtOpen(h);
-
-            const summary = h.notifier.texts()[0] ?? "";
-            expect(summary).toContain(line);
-            expect(summary).toContain("BBB now has no stop-loss or take-profit");
-        },
-    );
-
-    it("says nothing about protection when the legs were never cancelled", async () => {
-        h.broker.seedPosition(toTicker("BBB"), 20, cents(10_000));
+    ])("keeps the stop-loss when a sell is %s", async (_, error, line) => {
+        await bracket(h, "BBB", 5);
         await seed(h, [
-            proposal("p1", "BBB", { side: "sell", qty: 20, stopLossPct: undefined, takeProfitPct: undefined }),
+            proposal("p1", "BBB", { side: "sell", qty: 5, stopLossPct: undefined, takeProfitPct: undefined }),
         ]);
-        h.broker.failures.failNext("placeOrder", new TransientError("connection reset"));
+        h.broker.failures.failNext("replaceOrder", error);
 
         await executeAtOpen(h);
 
-        expect(h.notifier.texts()[0]).not.toContain("stop-loss");
+        expect(h.notifier.texts()[0]).toContain(line);
+        const old = h.broker.allOrders().find((brokerOrder) => brokerOrder.clientOrderId === "no-old");
+        expect(old?.legs.map((leg) => [leg.role, leg.limitPrice ?? leg.stopPrice, leg.status])).toEqual([
+            ["take_profit", 12_000, "open"],
+            ["stop_loss", 9_000, "open"],
+        ]);
+    });
+
+    it("keeps shares that would split a bracket and sells whole brackets", async () => {
+        await bracket(h, "BBB", 5, "no-a");
+        await bracket(h, "BBB", 3, "no-b");
+        await seed(h, [
+            proposal("p1", "BBB", { side: "sell", qty: 6, stopLossPct: undefined, takeProfitPct: undefined }),
+        ]);
+
+        await executeAtOpen(h);
+
+        expect(await statuses()).toEqual([["p1", "executed", 5]]);
+        expect(h.notifier.texts()[0]).toContain(
+            "🔴 sell 5 BBB at ≥ $101.00 (1 share kept: selling it would split a bracket)",
+        );
+        const legs = (id: string) =>
+            h.broker
+                .allOrders()
+                .find((brokerOrder) => brokerOrder.clientOrderId === id)
+                ?.legs.map((leg) => leg.limitPrice ?? leg.stopPrice);
+        expect(legs("no-a")).toEqual([10_100, 9_000]);
+        expect(legs("no-b")).toEqual([12_000, 9_000]);
+    });
+
+    it("sells at the open and the broker cancels the stop-loss", async () => {
+        await bracket(h, "BBB", 5);
+        await seed(h, [
+            proposal("p1", "BBB", { side: "sell", qty: 5, stopLossPct: undefined, takeProfitPct: undefined }),
+        ]);
+
+        await executeAtOpen(h);
+        h.broker.openMarket(new Map([[toTicker("BBB"), cents(10_200)]]));
+
+        expect(await h.broker.getPositions()).toEqual([]);
+        const old = h.broker.allOrders().find((brokerOrder) => brokerOrder.clientOrderId === "no-old");
+        expect(old?.legs.map((leg) => leg.status)).toEqual(["filled", "canceled"]);
     });
 
     it("expires unapproved proposals and never executes them", async () => {

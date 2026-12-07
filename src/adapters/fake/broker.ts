@@ -139,7 +139,7 @@ export class FakeBroker implements Broker {
 
     async getOrderByClientId(clientOrderId: string): Promise<BrokerOrder | undefined> {
         await this.failures.check("getOrderByClientId");
-        const order = this.orders.find((brokerOrder) => brokerOrder.clientOrderId === clientOrderId);
+        const order = this.everyOrder().find((brokerOrder) => brokerOrder.clientOrderId === clientOrderId);
         return order && structuredClone(order);
     }
 
@@ -151,6 +151,18 @@ export class FakeBroker implements Broker {
                 ...structuredClone(brokerOrder),
                 legs: brokerOrder.legs.filter(isOpen).map((brokerOrder) => structuredClone(brokerOrder)),
             }));
+    }
+
+    async replaceOrder(orderId: string, change: { limitPrice: Cents; clientOrderId?: string }): Promise<BrokerOrder> {
+        await this.failures.check("replaceOrder");
+        const order = this.everyOrder().find((brokerOrder) => brokerOrder.id === orderId);
+        if (!order || !isOpen(order) || order.limitPrice === undefined) {
+            throw new PermanentError(`no open limit order ${orderId} to replace`);
+        }
+        order.id = `order-${this.nextId++}`;
+        order.clientOrderId = change.clientOrderId ?? `replaced-${order.id}`;
+        order.limitPrice = change.limitPrice;
+        return structuredClone(order);
     }
 
     async cancelOrder(orderId: string): Promise<void> {
@@ -192,20 +204,21 @@ export class FakeBroker implements Broker {
         if (!this.prices.has(ticker)) this.prices.set(ticker, avgEntryPrice);
     }
 
-    /** Opens the market at the given prices: open entry and exit orders fill when the open is through their limit. */
+    /** Opens the market at the given prices: open limit orders, take-profits included, fill when the open is through their limit. */
     openMarket(openPrices: ReadonlyMap<Ticker, Cents>): void {
         for (const [ticker, price] of openPrices) this.prices.set(ticker, price);
-        for (const order of this.orders) {
+        for (const order of this.everyOrder()) {
             const open = openPrices.get(order.ticker);
             if (open === undefined || !isOpen(order) || order.limitPrice === undefined) continue;
+            if (order.role === "take_profit" && !this.isActiveLeg(order)) continue;
             const marketable = order.side === "buy" ? open <= order.limitPrice : open >= order.limitPrice;
             if (marketable) this.fill(order, order.qty - order.filledQty, open);
         }
     }
 
-    /** Partially fills an open entry or exit order at its limit price. */
+    /** Partially fills an open limit order at its limit price. */
     partialFill(clientOrderId: string, qty: number): void {
-        const order = this.orders.find((brokerOrder) => brokerOrder.clientOrderId === clientOrderId);
+        const order = this.everyOrder().find((brokerOrder) => brokerOrder.clientOrderId === clientOrderId);
         if (!order?.limitPrice || !isOpen(order)) throw new Error(`no open order ${clientOrderId}`);
         this.fill(order, qty, order.limitPrice);
     }
@@ -219,10 +232,8 @@ export class FakeBroker implements Broker {
             const take = entry.legs.find((brokerOrder) => brokerOrder.role === "take_profit" && isOpen(brokerOrder));
             if (stop?.stopPrice !== undefined && low <= stop.stopPrice) {
                 this.fill(stop, stop.qty, stop.stopPrice);
-                if (take) cancel(take);
             } else if (take?.limitPrice !== undefined && high >= take.limitPrice) {
-                this.fill(take, take.qty, take.limitPrice);
-                if (stop) cancel(stop);
+                this.fill(take, take.qty - take.filledQty, take.limitPrice);
             }
         }
     }
@@ -242,6 +253,20 @@ export class FakeBroker implements Broker {
     }
 
     // ---- Internals ----
+
+    /** Top-level orders and their bracket legs. */
+    private everyOrder(): BrokerOrder[] {
+        return this.orders.flatMap((brokerOrder) => [brokerOrder, ...brokerOrder.legs]);
+    }
+
+    private parentOf(leg: BrokerOrder): BrokerOrder | undefined {
+        return this.orders.find((brokerOrder) => brokerOrder.legs.includes(leg));
+    }
+
+    /** A leg works only once its entry has filled. */
+    private isActiveLeg(leg: BrokerOrder): boolean {
+        return (this.parentOf(leg)?.filledQty ?? 0) > 0;
+    }
 
     private newOrder(
         clientOrderId: string,
@@ -289,6 +314,8 @@ export class FakeBroker implements Broker {
         order.filledQty += qty;
         order.filledAvgPrice = cents(Math.round((filledBefore + value) / order.filledQty));
         order.status = order.filledQty >= order.qty ? "filled" : "partially_filled";
+        // One-cancels-other: any fill of a leg, even a partial one, cancels the other leg (as Alpaca does).
+        for (const sibling of this.parentOf(order)?.legs ?? []) if (sibling !== order) cancel(sibling);
         this.prices.set(order.ticker, price);
         this.fills.push({
             id: `fill-${this.fills.length + 1}`,
@@ -310,8 +337,9 @@ export class FakeBroker implements Broker {
         for (const order of this.orders.filter((brokerOrder) => brokerOrder.ticker === ticker)) {
             if (order.side === "sell" && isOpen(order)) reserved += order.qty - order.filledQty;
             // Both legs cover the same shares (one-cancels-other), so count them once.
-            if (order.filledQty > 0 && order.legs.some(isOpen))
-                reserved += Math.max(...order.legs.map((brokerOrder) => brokerOrder.qty));
+            const openLegs = order.legs.filter(isOpen);
+            if (order.filledQty > 0 && openLegs.length > 0)
+                reserved += Math.max(...openLegs.map((leg) => leg.qty - leg.filledQty));
         }
         return held - reserved;
     }

@@ -52,6 +52,11 @@ export interface Broker {
     getOrderByClientId(clientOrderId: string): Promise<BrokerOrder | undefined>;
     /** Open orders, bracket legs nested under their entry. */
     listOpenOrders(): Promise<BrokerOrder[]>;
+    /**
+     * Moves an open limit order, such as a bracket's take-profit, to a new price. The replacement order is returned
+     * and takes `clientOrderId` when one is given.
+     */
+    replaceOrder(orderId: string, change: { limitPrice: Cents; clientOrderId?: string }): Promise<BrokerOrder>;
     /** Cancels an order; cancelling a finished order is a no-op. */
     cancelOrder(orderId: string): Promise<void>;
     /** Executions since the given time, oldest first. */

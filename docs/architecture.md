@@ -133,8 +133,9 @@ and estimated Danish tax, so the paper period answers whether the LLM adds anyth
   instead of failing it.
 - Orders use `client_order_id` derived from the proposal id, so retries and restarts cannot double-submit.
 - At the open, an order that errors does not stop the others. After a timeout or 5xx the order is looked up by its
-  client order id, since it may have reached the broker. The "Orders for…" message lists every order either way,
-  and says so when a failed sell leaves a position without its stop-loss and take-profit.
+  client order id, since it may have reached the broker. The "Orders for…" message lists every order either way.
+- A sell moves the position's take-profit to the sell price, so the stop-loss stays until the shares are sold
+  ([ADR 0016](adr/0016-sells-move-the-take-profit.md)).
 - Telegram polling that fails is retried every 5 minutes, with one alert per outage (`lib/keepPolling.ts`).
 - An end-of-day summary that fails to send is logged as a warning and the run still succeeds, since the day is
   already saved. It is not resent: after a Telegram timeout the message may have arrived anyway.
