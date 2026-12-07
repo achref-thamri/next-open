@@ -115,6 +115,64 @@ describe("recordEndOfDay", () => {
         expect(open[0]?.legs.map((brokerOrder) => brokerOrder.role)).toEqual(["take_profit", "stop_loss"]);
     });
 
+    describe("a sell made by moving a take-profit", () => {
+        /** A filled 10-share bracket (take-profit $120) whose take-profit was moved to $101 today. */
+        async function movedTakeProfit(): Promise<void> {
+            await h.repos.orders.upsert(
+                toOrderRecord(await h.broker.placeOrder(buy("no-old", 10, 10_000)), undefined, NEXT, h.clock.now()),
+            );
+            h.broker.openMarket(new Map([[AAA, cents(10_000)]]));
+            const takeProfit = (await h.broker.listOpenOrders())[0]?.legs[0];
+            if (!takeProfit) throw new Error("no take-profit");
+            const sell = await h.broker.replaceOrder(takeProfit.id, {
+                limitPrice: cents(10_100),
+                clientOrderId: "no-p1",
+            });
+            await h.repos.orders.upsert(
+                toOrderRecord({ ...sell, role: "exit" }, undefined, NEXT, h.clock.now(), cents(12_000)),
+            );
+        }
+
+        it("puts the take-profit back when the sell did not fill", async () => {
+            await movedTakeProfit();
+
+            await recordEndOfDay(h);
+
+            const open = await h.broker.listOpenOrders();
+            expect(open[0]?.legs.map((leg) => [leg.role, leg.limitPrice ?? leg.stopPrice])).toEqual([
+                ["take_profit", 12_000],
+                ["stop_loss", 9_000],
+            ]);
+            expect(h.notifier.texts()[0]).toContain(
+                "Not filled: sell 10 AAA (limit $101.00 not reached), take-profit back at $120.00",
+            );
+        });
+
+        it("reports a filled one as a sell, not a take-profit", async () => {
+            await movedTakeProfit();
+            h.broker.tradeRange(AAA, cents(10_000), cents(10_100));
+
+            await recordEndOfDay(h);
+
+            const text = h.notifier.texts()[0] ?? "";
+            expect(text).toContain("sell 10 AAA at $101.00");
+            expect(text).not.toContain("take-profit");
+            expect((await h.repos.orders.getByClientOrderId("no-p1"))?.status).toBe("filled");
+        });
+
+        it("leaves a partly filled one working", async () => {
+            await movedTakeProfit();
+            h.broker.partialFill("no-p1", 4);
+
+            await recordEndOfDay(h);
+
+            expect(await h.broker.getOrderByClientId("no-p1")).toMatchObject({
+                status: "partially_filled",
+                limitPrice: 10_100,
+            });
+        });
+    });
+
     it("fails without a benchmark price instead of storing a wrong snapshot", async () => {
         h.marketData.bars.clear();
 

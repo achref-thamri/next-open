@@ -1,11 +1,11 @@
-import { cents, formatCents } from "../core/money.js";
+import { cents, formatCents, type Cents } from "../core/money.js";
 import { haltOf, LOSS_STOP_REASON, runRiskChecks, simulatePortfolio, type OrderRequest } from "../core/risk/index.js";
 import { backstopPct, bracketPrices } from "../core/sizing.js";
 import { tradingDateOf, type OrderIntent, type Proposal, type Ticker, type TradingDate } from "../core/types.js";
 import type { SecurityFacts } from "../core/universe/filters.js";
 import { PermanentError } from "../lib/errors.js";
 import { clientOrderId } from "../lib/ids.js";
-import type { BrokerOrder } from "../ports/broker.js";
+import { OPEN_ORDER_STATUSES, type BrokerOrder } from "../ports/broker.js";
 import type { OrderRecord } from "../ports/repositories.js";
 import { tradingDays } from "./calendar.js";
 import type { AppDeps } from "./deps.js";
@@ -140,9 +140,31 @@ async function execute(deps: AppDeps, today: TradingDate): Promise<JobResult | u
     return undefined;
 }
 
+/** One broker call for a proposal: a new limit order, or a bracket's take-profit moved to the sell price. */
+type Step = { kind: "order"; qty: number } | { kind: "reprice"; takeProfit: BrokerOrder };
+
 /**
- * Places one order, cancelling the position's bracket legs first for a sell (they reserve the shares). Broker
- * errors become a line for the summary; `error` marks one that was neither placed nor refused.
+ * Splits a sell into steps that never leave shares without a stop-loss. Shares outside any bracket go first, as a
+ * plain sell. Each bracket that fits in the rest has its take-profit moved to the sell price: the stop-loss stays
+ * until the shares are sold, and the broker cancels it then. Shares that would split a bracket are kept.
+ */
+function sellSteps(qty: number, held: number, takeProfits: BrokerOrder[]): { steps: Step[]; kept: number } {
+    const bracketed = takeProfits.reduce((sum, leg) => sum + leg.qty - leg.filledQty, 0);
+    const plain = Math.min(qty, Math.max(0, held - bracketed));
+    const steps: Step[] = plain > 0 ? [{ kind: "order", qty: plain }] : [];
+    let remaining = qty - plain;
+    for (const takeProfit of [...takeProfits].sort((a, b) => b.qty - b.filledQty - (a.qty - a.filledQty))) {
+        const shares = takeProfit.qty - takeProfit.filledQty;
+        if (shares > remaining) continue;
+        steps.push({ kind: "reprice", takeProfit });
+        remaining -= shares;
+    }
+    return { steps, kept: remaining };
+}
+
+/**
+ * Places one proposal. Broker errors become a line for the summary; `error` marks a proposal that was neither
+ * placed nor refused.
  */
 async function place(
     deps: AppDeps,
@@ -152,53 +174,86 @@ async function place(
     today: TradingDate,
 ): Promise<{ line: string; error?: true }> {
     const { broker, repos, logger } = deps;
-    const intent = orderIntent(proposal);
     const label = `${proposal.side} ${proposal.ticker}`;
-    let legsCancelled = false;
-    let order: BrokerOrder | undefined;
-    try {
-        if (proposal.side === "sell") {
-            const legs = openOrders
-                .filter((brokerOrder) => brokerOrder.ticker === proposal.ticker)
-                .flatMap((brokerOrder) => [brokerOrder, ...brokerOrder.legs])
-                .filter((brokerOrder) => brokerOrder.role === "stop_loss" || brokerOrder.role === "take_profit");
-            for (const leg of legs) {
-                await broker.cancelOrder(leg.id);
-                legsCancelled = true;
+    const takeProfits = openOrders
+        .filter((brokerOrder) => brokerOrder.ticker === proposal.ticker && brokerOrder.filledQty > 0)
+        .flatMap((brokerOrder) => brokerOrder.legs.filter((leg) => leg.role === "take_profit"));
+    const { steps, kept } =
+        proposal.side === "sell"
+            ? sellSteps(proposal.qty, held, takeProfits)
+            : { steps: [{ kind: "order", qty: proposal.qty } satisfies Step], kept: 0 };
+    const qty = proposal.qty - kept;
+    const keptNote = `${kept} share${kept === 1 ? "" : "s"} kept: selling ${kept === 1 ? "it" : "them"} would split a bracket`;
+
+    if (qty === 0) {
+        await repos.proposals.updateRisk(proposal.id, 0, [...proposal.riskNotes, keptNote]);
+        await repos.proposals.transition(proposal.id, ["approved"], "rejected");
+        return { line: `⛔ ${label} not placed: ${keptNote}` };
+    }
+
+    const placed: { order: BrokerOrder; takeProfitPrice: Cents | undefined }[] = [];
+    let failure: unknown;
+    for (const [index, step] of steps.entries()) {
+        const id = index === 0 ? clientOrderId(proposal.id) : `${clientOrderId(proposal.id)}-${index + 1}`;
+        const takeProfitPrice = step.kind === "reprice" ? step.takeProfit.limitPrice : undefined;
+        try {
+            const order =
+                step.kind === "reprice"
+                    ? await broker.replaceOrder(step.takeProfit.id, {
+                          limitPrice: proposal.limitPrice,
+                          clientOrderId: id,
+                      })
+                    : await broker.placeOrder(orderIntent(proposal, id, step.qty));
+            placed.push({ order, takeProfitPrice });
+        } catch (error) {
+            // A timeout or 5xx can still have reached the broker; the stable client order id tells.
+            const order =
+                error instanceof PermanentError
+                    ? undefined
+                    : await broker.getOrderByClientId(id).catch(() => undefined);
+            if (!order) {
+                failure = error;
+                break;
             }
-        }
-        order = await broker.placeOrder(intent);
-    } catch (error) {
-        const unprotected = legsCancelled
-            ? `\n   ⚠️ ${proposal.ticker} now has no stop-loss or take-profit: set one by hand at the broker.`
-            : "";
-        if (error instanceof PermanentError) {
-            await repos.proposals.updateRisk(proposal.id, proposal.qty, [
-                ...proposal.riskNotes,
-                `broker refused: ${error.message}`,
-            ]);
-            await repos.proposals.transition(proposal.id, ["approved"], "rejected");
-            return { line: `⛔ ${label} refused by the broker: ${error.message}${unprotected}` };
-        }
-        // A timeout or 5xx can still have reached the broker; the stable client order id tells.
-        order = await broker.getOrderByClientId(intent.clientOrderId).catch(() => undefined);
-        if (!order) {
-            logger.error({ err: error, proposal: proposal.id }, "order not placed");
-            return { line: `⚠️ ${label} not placed: ${messageOf(error)}${unprotected}`, error: true };
+            placed.push({ order, takeProfitPrice });
         }
     }
-    await recordPlaced(deps, proposal, order, today);
-    const note = legsCancelled && held > proposal.qty ? " (the remaining shares no longer have a stop-loss)" : "";
-    return {
-        line: `${proposal.side === "buy" ? "🟢" : "🔴"} ${proposal.side} ${proposal.qty} ${proposal.ticker} at ${proposal.side === "buy" ? "≤" : "≥"} ${formatCents(proposal.limitPrice)}${note}`,
-    };
+
+    if (placed.length === 0) {
+        if (failure instanceof PermanentError) {
+            await repos.proposals.updateRisk(proposal.id, proposal.qty, [
+                ...proposal.riskNotes,
+                `broker refused: ${failure.message}`,
+            ]);
+            await repos.proposals.transition(proposal.id, ["approved"], "rejected");
+            return { line: `⛔ ${label} refused by the broker: ${failure.message}` };
+        }
+        logger.error({ err: failure, proposal: proposal.id }, "order not placed");
+        return { line: `⚠️ ${label} not placed: ${messageOf(failure)}`, error: true };
+    }
+
+    const role = proposal.side === "buy" ? "entry" : "exit";
+    for (const { order, takeProfitPrice } of placed) {
+        await repos.orders.upsert(
+            toOrderRecord({ ...order, role }, proposal.id, today, deps.clock.now(), takeProfitPrice),
+        );
+    }
+    if (kept > 0) await repos.proposals.updateRisk(proposal.id, qty, [...proposal.riskNotes, keptNote]);
+    await repos.proposals.transition(proposal.id, ["approved"], "executed");
+    const line = `${proposal.side === "buy" ? "🟢" : "🔴"} ${proposal.side} ${qty} ${proposal.ticker} at ${proposal.side === "buy" ? "≤" : "≥"} ${formatCents(proposal.limitPrice)}`;
+    if (failure !== undefined) {
+        logger.error({ err: failure, proposal: proposal.id }, "sell only partly placed");
+        const sent = placed.reduce((sum, { order }) => sum + order.qty - order.filledQty, 0);
+        return { line: `⚠️ ${label}: only ${sent} of ${qty} placed: ${messageOf(failure)}`, error: true };
+    }
+    return { line: kept > 0 ? `${line} (${keptNote})` : line };
 }
 
 function messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
 }
 
-function orderIntent(proposal: Proposal): OrderIntent {
+function orderIntent(proposal: Proposal, id: string, qty: number): OrderIntent {
     const legs =
         proposal.side === "buy" && proposal.stopLossPct !== undefined && proposal.takeProfitPct !== undefined
             ? bracketPrices(
@@ -209,10 +264,10 @@ function orderIntent(proposal: Proposal): OrderIntent {
               )
             : undefined;
     return {
-        clientOrderId: clientOrderId(proposal.id),
+        clientOrderId: id,
         ticker: proposal.ticker,
         side: proposal.side,
-        qty: proposal.qty,
+        qty,
         limitPrice: proposal.limitPrice,
         stopLossPrice: legs?.stopLossPrice,
         takeProfitPrice: legs?.takeProfitPrice,
@@ -220,7 +275,8 @@ function orderIntent(proposal: Proposal): OrderIntent {
 }
 
 async function recordPlaced(deps: AppDeps, proposal: Proposal, order: BrokerOrder, today: TradingDate): Promise<void> {
-    await deps.repos.orders.upsert(toOrderRecord(order, proposal.id, today, deps.clock.now()));
+    const role = proposal.side === "buy" ? "entry" : "exit";
+    await deps.repos.orders.upsert(toOrderRecord({ ...order, role }, proposal.id, today, deps.clock.now()));
     await deps.repos.proposals.transition(proposal.id, ["approved"], "executed");
 }
 
@@ -229,6 +285,7 @@ export function toOrderRecord(
     proposalId: string | undefined,
     tradeDate: TradingDate,
     now: Date,
+    takeProfitPrice?: Cents,
 ): OrderRecord {
     return {
         clientOrderId: order.clientOrderId,
@@ -245,7 +302,27 @@ export function toOrderRecord(
         status: order.status,
         submittedAt: order.submittedAt,
         updatedAt: now,
+        takeProfitPrice,
     };
+}
+
+/**
+ * Moves a take-profit that Next Open moved to a sell price back to its own price, unless the sell has started to
+ * fill. Returns whether it did.
+ */
+export async function putBackTakeProfit(
+    deps: Pick<AppDeps, "broker" | "repos" | "clock">,
+    record: OrderRecord,
+    order: BrokerOrder,
+): Promise<boolean> {
+    if (record.takeProfitPrice === undefined) return false;
+    if (!OPEN_ORDER_STATUSES.includes(order.status) || order.filledQty > 0) return false;
+    await deps.broker.replaceOrder(order.id, { limitPrice: record.takeProfitPrice });
+    const replaced = (await deps.broker.getOrderByClientId(record.clientOrderId)) ?? order;
+    await deps.repos.orders.upsert(
+        toOrderRecord({ ...replaced, role: record.role }, record.proposalId, record.tradeDate, deps.clock.now()),
+    );
+    return true;
 }
 
 /**

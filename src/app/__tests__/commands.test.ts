@@ -3,6 +3,7 @@ import { riskSchema } from "../../config/schema.js";
 import { cents } from "../../core/money.js";
 import { toTicker, toTradingDate } from "../../core/types.js";
 import { COMMANDS, handleCommand, HELP } from "../commands.js";
+import { toOrderRecord } from "../executeAtOpen.js";
 import { ASOF, harness, OWNER, type Harness } from "./harness.js";
 
 const AAA = toTicker("AAA");
@@ -97,6 +98,43 @@ describe("handleCommand", () => {
         );
         expect(legs).toEqual(["open", "open"]);
         expect((await h.broker.getPositions()).map((position) => position.ticker).sort()).toEqual(["AAA", "BBB"]);
+    });
+
+    it("/stop puts back a take-profit that was moved to a sell price", async () => {
+        await h.broker.placeOrder({
+            clientOrderId: "no-filled",
+            ticker: AAA,
+            side: "buy",
+            qty: 5,
+            limitPrice: cents(10_000),
+            stopLossPrice: cents(9_000),
+            takeProfitPrice: cents(12_000),
+        });
+        h.broker.openMarket(new Map([[AAA, cents(10_000)]]));
+        const takeProfit = (await h.broker.listOpenOrders())[0]?.legs[0];
+        if (!takeProfit) throw new Error("no take-profit");
+        const sell = await h.broker.replaceOrder(takeProfit.id, { limitPrice: cents(9_900), clientOrderId: "no-sell" });
+        await h.repos.orders.upsert(
+            toOrderRecord(
+                { ...sell, role: "exit" },
+                undefined,
+                toTradingDate("2026-11-03"),
+                h.clock.now(),
+                cents(12_000),
+            ),
+        );
+
+        const reply = await send("/stop");
+
+        expect(reply).toContain("Cancelled 1 open order;");
+        const legs = (await h.broker.listOpenOrders())[0]?.legs.map((leg) => [
+            leg.role,
+            leg.limitPrice ?? leg.stopPrice,
+        ]);
+        expect(legs).toEqual([
+            ["take_profit", 12_000],
+            ["stop_loss", 9_000],
+        ]);
     });
 
     it("/resume clears the halt", async () => {

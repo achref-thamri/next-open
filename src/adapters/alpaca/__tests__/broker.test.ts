@@ -243,6 +243,19 @@ describe("AlpacaBroker", () => {
             expect(calls[1]?.query.get("symbols")).toBe("APPN");
         });
 
+        it("moves a take-profit to a new price under the given client order id", async () => {
+            const { broker: b, calls } = broker({
+                "PATCH /v2/orders/tp-1": () => ({
+                    body: { ...bracketLeg, id: "tp-2", client_order_id: "no-p1", type: "limit", limit_price: "185.55" },
+                }),
+            });
+
+            const order = await b.replaceOrder("tp-1", { limitPrice: cents(18_555), clientOrderId: "no-p1" });
+
+            expect(calls[0]?.body).toEqual({ limit_price: "185.55", client_order_id: "no-p1" });
+            expect(order).toMatchObject({ id: "tp-2", clientOrderId: "no-p1", side: "sell", limitPrice: 18_555 });
+        });
+
         it("treats cancelling a finished order as a no-op", async () => {
             const { broker: b } = broker({
                 "DELETE /v2/orders/abc": () => ({ status: 422, body: { message: "order is not cancelable" } }),
@@ -262,7 +275,7 @@ describe("AlpacaBroker", () => {
             expect(calls[0]?.method).toBe("DELETE");
         });
 
-        it("waits until a pending cancel has gone through, so the shares are free to sell", async () => {
+        it("waits until a pending cancel has gone through", async () => {
             const statuses = ["pending_cancel", "pending_cancel", "canceled"];
             const { broker: b, calls } = broker({
                 "DELETE /v2/orders/abc": () => ({ status: 204 }),

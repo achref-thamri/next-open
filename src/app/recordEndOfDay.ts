@@ -6,7 +6,7 @@ import { OPEN_ORDER_STATUSES, type BrokerFill, type BrokerOrder } from "../ports
 import type { BenchmarkPosition } from "../ports/repositories.js";
 import { tradingDays } from "./calendar.js";
 import type { AppDeps } from "./deps.js";
-import { toOrderRecord } from "./executeAtOpen.js";
+import { putBackTakeProfit, toOrderRecord } from "./executeAtOpen.js";
 import { performance, reportText } from "./report.js";
 import { runJob, skip, type JobResult } from "./runJob.js";
 import { simulateShadowDay } from "./shadowStrategies.js";
@@ -30,7 +30,7 @@ export async function recordEndOfDay(deps: AppDeps): Promise<JobResult> {
 async function endOfDay(deps: AppDeps, today: TradingDate): Promise<void> {
     const { repos, notifier, config, clock } = deps;
 
-    const unfilled = await closeOutEntries(deps, today);
+    const { unfilledBuys, unfilledSells } = await closeOutOrders(deps, today);
     const { account, positions } = await syncBroker(deps);
 
     const benchmark = (await repos.settings.get()).benchmark ?? (await startBenchmark(deps, account, today));
@@ -56,9 +56,14 @@ async function endOfDay(deps: AppDeps, today: TradingDate): Promise<void> {
         const icon = kind === "stop_loss" ? "🛡️ stop-loss" : kind === "take_profit" ? "🎯 take-profit" : fill.side;
         lines.push(`${icon} ${fill.qty} ${fill.ticker} at ${formatCents(fill.price)}`);
     }
-    for (const order of unfilled) {
+    for (const order of unfilledBuys) {
         lines.push(
             `Not filled: buy ${order.qty - order.filledQty} ${order.ticker} (limit ${formatCents(order.limitPrice ?? cents(0))} not reached), cancelled`,
+        );
+    }
+    for (const { order, takeProfitPrice } of unfilledSells) {
+        lines.push(
+            `Not filled: sell ${order.qty} ${order.ticker} (limit ${formatCents(order.limitPrice ?? cents(0))} not reached), take-profit back at ${formatCents(takeProfitPrice)}`,
         );
     }
 
@@ -85,27 +90,38 @@ async function endOfDay(deps: AppDeps, today: TradingDate): Promise<void> {
     }
 }
 
+interface ClosedOut {
+    unfilledBuys: BrokerOrder[];
+    /** Sells made by moving a take-profit that did not fill, with the take-profit's own price put back. */
+    unfilledSells: { order: BrokerOrder; takeProfitPrice: Cents }[];
+}
+
 /**
- * Stores the final status of today's orders and cancels entries that did not fill completely (they are gtc
- * brackets so their stops persist). Returns the cancelled entries; partial fills keep their legs.
+ * Stores the final status of today's orders. Entries that did not fill completely are cancelled (they are gtc
+ * brackets so their stops persist; partial fills keep their legs). A take-profit moved to a sell price that did not
+ * fill gets its own price back, so the sell does not linger into days the evening job did not decide on.
  */
-async function closeOutEntries(deps: AppDeps, today: TradingDate): Promise<BrokerOrder[]> {
+async function closeOutOrders(deps: AppDeps, today: TradingDate): Promise<ClosedOut> {
     const { broker, repos, clock } = deps;
     const open = await repos.orders.list({ tradeDate: today, statuses: OPEN_ORDER_STATUSES });
-    const unfilled: BrokerOrder[] = [];
+    const closed: ClosedOut = { unfilledBuys: [], unfilledSells: [] };
     for (const record of open) {
         const order = await broker.getOrderByClientId(record.clientOrderId);
         if (!order) continue;
-        if (order.role === "entry" && OPEN_ORDER_STATUSES.includes(order.status)) {
+        if (record.role === "entry" && OPEN_ORDER_STATUSES.includes(order.status)) {
             await broker.cancelOrder(order.id);
             const cancelled = (await broker.getOrderByClientId(record.clientOrderId)) ?? order;
             await repos.orders.upsert(toOrderRecord(cancelled, record.proposalId, today, clock.now()));
-            unfilled.push(cancelled);
+            closed.unfilledBuys.push(cancelled);
+        } else if (record.takeProfitPrice !== undefined && (await putBackTakeProfit(deps, record, order))) {
+            closed.unfilledSells.push({ order, takeProfitPrice: record.takeProfitPrice });
         } else {
-            await repos.orders.upsert(toOrderRecord(order, record.proposalId, today, clock.now()));
+            await repos.orders.upsert(
+                toOrderRecord({ ...order, role: record.role }, record.proposalId, today, clock.now()),
+            );
         }
     }
-    return unfilled;
+    return closed;
 }
 
 /** Maps broker order ids of bracket legs that filled today to their role. */
@@ -121,6 +137,9 @@ async function protectiveExits(deps: AppDeps, fills: BrokerFill[]): Promise<Map<
         const order = await deps.broker.getOrderByClientId(entry.clientOrderId);
         for (const leg of order?.legs ?? []) roles.set(leg.id, leg.role);
     }
+    // A take-profit that Next Open moved to its sell price is a sell, not a take-profit.
+    for (const record of await deps.repos.orders.list({}))
+        if (record.role === "exit") roles.delete(record.brokerOrderId);
     return roles;
 }
 

@@ -112,6 +112,8 @@ export interface OrderRecord {
     status: OrderStatus;
     submittedAt: Date;
     updatedAt: Date;
+    /** For a sell made by moving a bracket's take-profit: its own price, put back if the sell does not fill. */
+    takeProfitPrice?: Cents | undefined;
 }
 
 export interface OrdersRepository {

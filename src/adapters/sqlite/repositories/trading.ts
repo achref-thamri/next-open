@@ -144,6 +144,7 @@ interface OrderRow {
     status: string;
     submitted_at: string;
     updated_at: string;
+    take_profit_price: number | null;
 }
 
 const toOrder = (row: OrderRow): OrderRecord => ({
@@ -161,6 +162,7 @@ const toOrder = (row: OrderRow): OrderRecord => ({
     status: row.status as OrderStatus,
     submittedAt: fromIso(row.submitted_at),
     updatedAt: fromIso(row.updated_at),
+    takeProfitPrice: orUndefined(row.take_profit_price) as Cents | undefined,
 });
 
 export class SqliteOrdersRepository implements OrdersRepository {
@@ -171,8 +173,9 @@ export class SqliteOrdersRepository implements OrdersRepository {
             this.db
                 .prepare(
                     `INSERT INTO orders (client_order_id, broker_order_id, proposal_id, trade_date, ticker, side, role,
-                        qty, filled_qty, filled_avg_price, limit_price, status, submitted_at, updated_at)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        qty, filled_qty, filled_avg_price, limit_price, status, submitted_at, updated_at,
+                        take_profit_price)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                      ON CONFLICT (client_order_id) DO UPDATE SET
                         broker_order_id = excluded.broker_order_id, qty = excluded.qty,
                         filled_qty = excluded.filled_qty, filled_avg_price = excluded.filled_avg_price,
@@ -193,6 +196,7 @@ export class SqliteOrdersRepository implements OrdersRepository {
                     order.status,
                     toIso(order.submittedAt),
                     toIso(order.updatedAt),
+                    order.takeProfitPrice ?? null,
                 );
         });
     }

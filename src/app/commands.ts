@@ -1,7 +1,9 @@
 import { percent, signedPercent } from "../core/format.js";
 import { dollarsToCents, formatCents } from "../core/money.js";
 import { isTicker, tradingDateOf } from "../core/types.js";
+import { OPEN_ORDER_STATUSES } from "../ports/broker.js";
 import type { AppDeps } from "./deps.js";
+import { putBackTakeProfit } from "./executeAtOpen.js";
 import { performance, reportText } from "./report.js";
 import { withComparison, withPickScores } from "./strategyReport.js";
 import { syncBroker } from "./sync.js";
@@ -71,7 +73,10 @@ async function status(deps: AppDeps): Promise<string> {
     return lines.join("\n");
 }
 
-/** Halts trading and cancels open entries and exits. Protective bracket legs stay; nothing is sold. */
+/**
+ * Halts trading and cancels open entries and exits. A take-profit moved to a sell price goes back to its own price.
+ * Protective bracket legs stay; nothing is sold.
+ */
 async function stop(deps: AppDeps): Promise<string> {
     await deps.repos.settings.update({ halted: true, haltReason: "manual /stop" });
     const open = await deps.broker.listOpenOrders();
@@ -80,8 +85,14 @@ async function stop(deps: AppDeps): Promise<string> {
             (brokerOrder.role === "entry" || brokerOrder.role === "exit") && brokerOrder.filledQty < brokerOrder.qty,
     );
     for (const order of toCancel) await deps.broker.cancelOrder(order.id);
-    deps.logger.warn({ cancelled: toCancel.length }, "trading halted by owner");
-    return `⛔ Trading halted. Cancelled ${toCancel.length} open order${toCancel.length === 1 ? "" : "s"}; stop-losses stay in place. Send /resume to start again.`;
+    let putBack = 0;
+    for (const record of await deps.repos.orders.list({ statuses: OPEN_ORDER_STATUSES })) {
+        const order = record.takeProfitPrice && (await deps.broker.getOrderByClientId(record.clientOrderId));
+        if (order && (await putBackTakeProfit(deps, record, order))) putBack++;
+    }
+    const stopped = toCancel.length + putBack;
+    deps.logger.warn({ cancelled: toCancel.length, putBack }, "trading halted by owner");
+    return `⛔ Trading halted. Cancelled ${stopped} open order${stopped === 1 ? "" : "s"}; stop-losses stay in place. Send /resume to start again.`;
 }
 
 async function resume(deps: AppDeps): Promise<string> {

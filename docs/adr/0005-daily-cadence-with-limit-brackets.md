@@ -31,3 +31,5 @@ by phone. Overnight news can gap a stock far from the price the decision was bas
   at least a cent away from the limit, which Alpaca requires.
 - 2026-12-05: the bracket's stop leg sits twice as far from the previous close as the stop-loss (at most 50%). The
   stop-loss itself is checked against the close in the evening ([ADR 0015](0015-stop-loss-on-the-close.md)).
+- 2026-12-07: a sell moves the bracket's take-profit to its limit price instead of cancelling the legs and placing
+  a new order ([ADR 0016](0016-sells-move-the-take-profit.md)).
