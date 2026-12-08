@@ -14,10 +14,8 @@ import { runJob, skip, type JobResult } from "./runJob.js";
 import { syncBroker } from "./sync.js";
 
 /**
- * The open job: expire unapproved proposals → sync → re-run the risk checks against the live
- * account → place orders, sells first, with a stable client order id → store → notify.
- *
- * Safe to rerun after a crash: a proposal whose order already exists at the broker is recorded, not resent.
+ * The open job: expire unapproved proposals, re-run the risk checks on the live account, place orders (sells first).
+ * Safe to rerun after a crash: an order already at the broker is recorded, not sent again.
  */
 export async function executeAtOpen(deps: AppDeps): Promise<JobResult> {
     const today = tradingDateOf(deps.clock.now());

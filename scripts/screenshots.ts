@@ -1,8 +1,6 @@
 /**
- * Regenerates the README images from demo data, never from the real account: npm run screenshots
- * - docs/images/telegram-evening.png: an evening summary as eveningSummaryText writes it in paper mode.
- * - docs/images/telegram-report.png: a /report reply, from reportText and comparisonText on made-up daily values.
- * Needs Google Chrome installed; playwright-core drives it and downloads no browser of its own.
+ * `npm run screenshots` redraws the two README images (an evening summary and a /report reply) from made-up data.
+ * Needs Google Chrome installed; playwright-core drives it.
  */
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";

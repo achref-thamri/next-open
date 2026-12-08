@@ -13,10 +13,8 @@ export interface Polling {
 }
 
 /**
- * Runs Telegram long polling and starts it again when it fails (revoked token, a second poller, a network outage
- * grammY gives up on). Without this the rejection would be unhandled and Node would exit, possibly mid-job. While it
- * is down `isUp` is false, which holds back the dead man's switch ping: nobody could approve orders. The owner gets
- * one message per outage, which arrives only when the failure is not the token itself.
+ * Restarts Telegram polling when it fails, so Node doesn't exit mid-job. While it's down `isUp` is false and the
+ * health ping stops, since nobody could approve orders. One alert per outage.
  */
 export function keepPolling(options: {
     start: () => Promise<void>;

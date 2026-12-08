@@ -71,12 +71,8 @@ export function copyUniverseCache(from: string, into: Db): void {
 }
 
 /**
- * One evening analysis with real market data, news and the LLM, but a fake $2,900 broker and no Telegram.
- * Usage: npm run dry-run [-- [--quick] [YYYY-MM-DD]]   (default date: the latest trading day that has closed)
- *
- * The first run builds the liquid list in a separate cache database (data/dry-run-cache.db). That takes a few
- * days within FMP's free budget; rerun daily until it reports the list complete. `--quick` skips the list and
- * uses a fixed set of large, liquid stocks instead, for a same-day end-to-end check.
+ * One evening analysis on real data with a fake $2,900 broker and no Telegram. `npm run dry-run [-- --quick] [date]`.
+ * docs/operations.md explains the cache and `--quick`.
  */
 async function dryRun(): Promise<void> {
     const config = loadConfig();

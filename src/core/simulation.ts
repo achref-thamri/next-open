@@ -46,10 +46,8 @@ export interface DayResult {
 }
 
 /**
- * One trading day: orders execute at the open (sells first, then buys while cash lasts, no margin), then
- * protective legs trigger on the day's range (stop-loss before take-profit, filled at the open when the
- * price gapped through), then positions are marked at the close. With `stopAtClose` the stop-loss is only
- * checked against the close and sells at the close, after the take-profit has had the whole day.
+ * One trading day: orders fill at the open (sells first, no margin), then stops and targets on the day's range
+ * (stop first, at the open on a gap), then the close. With `stopAtClose` the stop is only checked on the close.
  */
 export function simulateDay(
     start: VirtualPortfolio,

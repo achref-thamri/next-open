@@ -6,10 +6,8 @@ export function moveScore(candidate: Pick<Candidate, "changePct" | "relativeVolu
 }
 
 /**
- * The shortlist sent to the LLM, at most `max` long unless holdings alone exceed it.
- * Holdings always come first and are never cut. Half of the remaining slots go to the strongest uptrends (6-month
- * return above the 200-day average), the stocks with a track record of continuing; the rest go to tickers in the
- * news, then to the highest move scores. Ties break by ticker so runs are reproducible.
+ * The LLM's shortlist: holdings first (never cut), half the rest to the strongest uptrends, then news, then the
+ * biggest moves. Ties break by ticker so runs repeat exactly.
  */
 export function rankCandidates(candidates: readonly Candidate[], max: number): Candidate[] {
     const holdings = candidates.filter((candidate) => candidate.isHolding).sort(byTicker);

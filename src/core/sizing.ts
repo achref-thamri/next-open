@@ -16,10 +16,8 @@ export interface SizedOrder {
 }
 
 /**
- * Whole-share order that moves the position to its target weight at the limit price.
- * Buys round down, but any target above zero means at least one share: on a small account a share often costs more
- * than the target, and the risk rules still cap the position. A zero target sells everything.
- * Returns undefined when no whole-share change is needed.
+ * Whole shares that move a position to its target weight. Buys round down but get at least one share, since one
+ * share often costs more than a small account's target; the risk rules still cap it. Zero target sells all.
  */
 export function sizeOrder({ equity, targetWeight, currentQty, limitPrice }: SizingInput): SizedOrder | undefined {
     if (limitPrice <= 0) throw new RangeError(`Limit price must be positive, got ${limitPrice}`);
