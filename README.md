@@ -131,6 +131,36 @@ npm run dev                  # the scheduler and Telegram
 It runs on an Alpaca paper account until the go-live rules pass: three months of paper results that beat the
 benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplained failures in the last 30 days.
 
+## What the backtest found
+
+- Larger stocks and wider stops checked on the close turned a losing rule set into one that roughly keeps up with
+  the market ([ADR 0014](docs/adr/0014-backtest-of-the-rules.md), [0015](docs/adr/0015-stop-loss-on-the-close.md)).
+- The uptrend filter is real: the same rules on random stocks of the same volatility lose money. But since 2021 the
+  whole system has a lower Sharpe than holding VT ([ADR 0017](docs/adr/0017-where-the-profit-comes-from.md)).
+- Many ideas failed out of sample: market-trend filters, trailing stops, pullback entries, other hold times.
+- Whether the LLM beats random picks from its own list can only be measured live.
+
+## Limits
+
+- Paper money only. Paper fills are kinder than real ones, especially at the open.
+- The backtest replaces the LLM with random picks, so it says nothing about the model itself.
+- Delisted stocks are in the backtest, but the stock universe and the rules were still chosen with hindsight.
+- Danish tax and currency costs are estimated, not taken from real statements.
+
+## Reading the code
+
+Five files that show how it works:
+
+- [`src/app/runEveningAnalysis.ts`](src/app/runEveningAnalysis.ts): shortlist, LLM call, validation, sizing, risk
+- [`src/core/risk/index.ts`](src/core/risk/index.ts): the risk rules, one file each
+- [`src/app/executeAtOpen.ts`](src/app/executeAtOpen.ts): orders at the open, safe to rerun after a crash
+- [`src/core/simulation.ts`](src/core/simulation.ts): the virtual portfolios, filled from daily bars
+- [`src/compose.ts`](src/compose.ts): where adapters get wired to the use cases
+
+And the three hardest decisions: [the LLM proposes, code decides](docs/adr/0002-the-llm-proposes-code-enforces-risk.md),
+[missed jobs are never replayed](docs/adr/0006-missed-jobs-are-never-replayed.md) and
+[the stop is checked on the close](docs/adr/0015-stop-loss-on-the-close.md).
+
 ## More
 
 - [Architecture](docs/architecture.md): layers, jobs, a proposal's path, data, code layout, tech stack and tests
