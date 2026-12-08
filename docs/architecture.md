@@ -185,5 +185,4 @@ lint-staged, Docker and GitHub Actions.
 
 CI runs format, lint, typecheck, knip (unused code), the tests with coverage thresholds, Docker smoke tests (the
 native SQLite module loads, bad config fails fast, the health check fails without a heartbeat) and an audit of the
-production dependencies. Dependabot opens updates every Saturday. Commits have been signed since 31 October 2026,
-and `main` deploys only after CI passes.
+production dependencies. Dependabot opens updates every Saturday. Commits are signed, and `main` deploys only after CI passes.

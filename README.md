@@ -128,8 +128,7 @@ npm run dev                  # the scheduler and Telegram
 
 ## Status
 
-Paper trading on Alpaca since 30 October 2026, reset to $2,900 on 11 November, first trades on 13 November. By the
-close on 4 December: 13 buys, 7 sells, down 3.7%, level with the VT benchmark.
+Paper trading on Alpaca with a $2,900 account. `/report` in Telegram has the current results against the benchmark.
 
 Going live needs three months of paper results that beat the benchmark after fees and tax, a drawdown at most 5
 points worse, and no unexplained failures in the last 30 days.
