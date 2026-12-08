@@ -104,6 +104,7 @@ flowchart LR
     W -- "yes" --> R["Retry in 5 min"] --> W
     W -- "no" --> B["server-deploy.sh<br/>rebuilds"]
     B --> H{"Healthy within<br/>3 minutes?"}
+    H -- "yes" --> L["Live"]
     H -- "no" --> F["Deploy fails"]
 ```
 
