@@ -36,10 +36,8 @@ export interface FmpOptions {
 }
 
 /**
- * Company profiles (including market cap) from Financial Modeling Prep. Profiles are cached in SQLite and refreshed
- * after 30 days; every request counts against a daily budget, and when it is used up the adapter answers from
- * the cache (or not at all) instead of calling the API. The API key travels in the query string, so URLs are
- * never logged or put in error messages.
+ * Company profiles from Financial Modeling Prep, cached for 30 days. Past the daily budget it answers from the cache
+ * only. The key is in the query string, so URLs are never logged.
  */
 export class FmpFundamentals implements Fundamentals {
     private readonly budget: number;

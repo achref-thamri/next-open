@@ -2,27 +2,33 @@
 
 [![CI](https://github.com/achref-thamri/next-open/actions/workflows/ci.yml/badge.svg)](https://github.com/achref-thamri/next-open/actions/workflows/ci.yml)
 
-Can an LLM pick US stocks better than buying the whole market and holding it? Next Open tests that with a paper
-account. Every evening after the close it scans the market, asks an LLM what to trade, checks every proposal
-against hard risk rules in code, and places limit orders at the next open. It only goes live after beating a
-buy-and-hold benchmark under rules fixed before the first trade.
+Can an LLM pick US stocks better than buying the whole market and holding it? Next Open tests that on a paper
+account. Each evening an LLM suggests trades, code checks them against fixed risk rules, and the orders go in at the
+next open. Real money only comes after it beats a buy-and-hold benchmark.
 
 <p>
   <img src="docs/images/telegram-evening.png" width="400" alt="An evening summary in Telegram: the market view, a sell, a buy and a buy trimmed by the cash rule">
   <img src="docs/images/telegram-report.png" width="400" alt="A /report reply in Telegram: returns, drawdown, the go-live checklist and every strategy compared">
 </p>
 
-_Example messages on made-up data. Real results are under [Status](#status)._
+_Example messages on made-up data._
 
 ## The idea
 
-The LLM proposes and deterministic code decides what is allowed. The model never places an order itself: its answer
-is validated, sized into whole shares and run through the risk rules, once in the evening and again against the live
-account just before the open. Every prompt, answer, risk decision and order is stored, so any trade can be explained
-later with `/why TICKER`.
+The LLM suggests, the code decides. The model never places an order. Its answer is checked, sized into whole shares
+and run through the risk rules twice: in the evening, and again against the live account at the open. Every prompt,
+answer and order is stored, so `/why TICKER` can explain any trade.
 
-Results only count after fees and estimated Danish tax, and only against strategies that see the same data on the
-same days:
+```mermaid
+flowchart LR
+    D["Market data<br/>and news"] --> L["LLM<br/>suggests trades"]
+    L --> R{"Risk rules<br/>(code)"}
+    R -- "rejected" --> X["Dropped,<br/>reason stored"]
+    R -- "ok or trimmed" --> T["Telegram"]
+    T --> O["Orders at<br/>the next open"]
+```
+
+Results count after fees and estimated Danish tax, against other strategies that see the same data:
 
 | Strategy                 | Trades                                                                        |
 | ------------------------ | ----------------------------------------------------------------------------- |
@@ -33,9 +39,8 @@ same days:
 | Time-exit LLM (virtual)  | The real account's picks with the old intraday stop; sells after 28 days      |
 | VT buy-and-hold          | The global stock ETF bought on day one and never sold (the benchmark to beat) |
 
-The virtual portfolios are simulated from daily bars with the same order rules as the broker. The two exit-rule
-portfolios copy the real account's decisions instead of asking the model again, so they cost nothing extra and any
-difference comes from the exit rule alone.
+The virtual ones are simulated from daily bars. The close-stop and time-exit ones copy the real account's picks, so
+any difference between them comes from the exit rule alone.
 
 ## Risk rules
 
@@ -51,11 +56,24 @@ difference comes from the exit rule alone.
 | Holding time   | A position held 10 days is sold unless it is up at least 3%                     |
 | Instruments    | Long only, US common stocks, no margin, shorts, options or ETFs                 |
 
-A buy carries a stop-loss and a take-profit, both measured from the last close. The stop is at least 3.5 times the
-stock's typical daily move (up to 25%), so ordinary swings don't trigger it, and it is checked against the close: a
-holding that closes at or below it is sold at the next open. The broker holds a second stop twice as far away (at
-most 50%) for a crash or a day the evening job doesn't run. The limits are defaults in
-[`src/config/schema.ts`](src/config/schema.ts) and can be changed with a settings file.
+The limits are defaults in [`src/config/schema.ts`](src/config/schema.ts) and a settings file can change them.
+
+### How a position ends
+
+```mermaid
+flowchart TD
+    B["Bought at the open"] --> H["Held"]
+    H --> T["Hits the take-profit"]
+    H --> C["Closes below the stop"]
+    H --> D["10 days, up less than 3%"]
+    H --> L["LLM says sell"]
+    H --> K["Crash hits the broker's backup stop"]
+    T & C & D & L & K --> S["Sold"]
+```
+
+The stop is at least 3.5 times the stock's usual daily move (at most 25%), so normal swings don't hit it. It's checked
+on the close, and the sell goes in at the next open. The broker keeps a backup stop twice as far away for a crash or
+a day Next Open is down.
 
 ## What happens each day
 
@@ -67,18 +85,15 @@ flowchart LR
     A -- "proposals" --> O
 ```
 
-Times are New York time and follow the broker's calendar, so holidays and half days need no special code.
+Times are New York time and follow the broker's calendar, so holidays need no special code.
 
-- **Liquid list**, weekly: every tradable US asset on Alpaca is cut down to listed common stocks above $5, with a
-  market cap of at least $2B and $200M traded a day on average.
-- **Evening analysis**: 40 stocks go to the LLM with the portfolio, a year of price data and headlines: the holdings,
-  the strongest uptrends (best 6-month return while above the 200-day average) for half the rest, then stocks in the
-  news and the day's unusual moves. Each stock also comes with the days left until its next earnings report, if one is
-  due within three weeks. Its proposals are checked and sent to Telegram.
-- **Execute at open**: the risk rules run again against the live account, then the orders go out.
-- **End of day**: equity and the benchmark are recorded, the virtual portfolios are simulated, and a summary is sent.
+- Liquid list (weekly): US common stocks above $5, worth at least $2B, with $200M traded a day.
+- Evening analysis: the LLM gets 40 stocks (current holdings, the strongest uptrends, and stocks in the news or
+  moving unusually) with a year of prices, headlines and upcoming earnings dates.
+- Execute at open: the risk rules run again on the live account, then the orders go out.
+- End of day: equity, the benchmark and the virtual portfolios are recorded and a summary is sent.
 
-A job that can't start on time is reported and skipped, never run late on old prices.
+A job that misses its start time is skipped and reported. It never runs late on old prices.
 
 ## On Telegram
 
@@ -91,13 +106,11 @@ A job that can't start on time is reported and skipped, never run late on old pr
 | `/resume`     | Allow trading again                                             |
 | `/golive`     | Confirm live trading, once the go-live rules pass               |
 
-The same list shows up in Telegram's command menu next to the message box, so you don't have to remember them.
-Nobody else who finds the account sees it.
+The commands also sit in Telegram's menu, visible only to the account's own chat.
 
-Telegram also gets the evening proposals, the orders placed at the open, a daily summary and a Sunday report that
-compares every strategy. The Sunday report and `/report` also score every LLM buy decision against the S&P 500 after
-5 and 20 trading days, approved or not, which shows whether the picks are any good long before closed trades do. In
-live mode each order needs an Approve tap before 09:25.
+Telegram also gets the evening proposals, the orders at the open, a daily summary and a Sunday report. The Sunday
+report and `/report` score every LLM buy against the S&P 500 after 5 and 20 trading days, so you can tell whether the
+picks are any good long before trades close. In live mode each order needs an Approve tap before 09:25.
 
 ## Running it
 
@@ -113,13 +126,10 @@ npm run dev                  # the scheduler and Telegram
 
 [Running and deploying](docs/operations.md) covers the settings, going live, the dry run, deployment and backups.
 
-## Status
+## Going live
 
-Paper trading on Alpaca since 30 October 2026. Filling the stock list within FMP's free quota took the first two weeks,
-and the account was reset to $2,900 on 11 November. The first trades went in on 13 November. By the close on 4 December
-it had placed 13 buys and 7 sells and was down 3.7%, level with the VT benchmark (also down 3.7%). Going live needs at
-least three months of paper results that beat the benchmark after fees and tax, a drawdown no more than 5 points worse,
-and no unexplained failures in the last 30 days.
+It runs on an Alpaca paper account until the go-live rules pass: three months of paper results that beat the
+benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplained failures in the last 30 days.
 
 ## More
 

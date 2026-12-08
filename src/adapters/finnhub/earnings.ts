@@ -17,7 +17,7 @@ export interface FinnhubOptions {
 
 /**
  * Finnhub's earnings calendar. The free plan covers every US company, where FMP's free plan only covers a few
- * sample tickers (checked 2026-11-18). The key goes in a header, so it never appears in a URL or error message.
+ * sample tickers. The key goes in a header, so it never appears in a URL or error message.
  */
 export class FinnhubEarnings implements EarningsCalendar {
     constructor(private readonly options: FinnhubOptions) {}

@@ -4,10 +4,8 @@ import type { Candidate, DailyBar } from "../types.js";
 export type BarFeatures = Pick<Candidate, "close" | "changePct" | "relativeVolume" | "avgDollarVolumeUsd">;
 
 /**
- * Price and volume features from daily bars sorted oldest first, using the last `days` bars.
- * - avgDollarVolumeUsd: mean of close × volume over the last `days` bars, including the latest.
- * - relativeVolume: latest volume over the mean volume of the `days` bars before it.
- * Returns undefined with fewer than two bars.
+ * Average dollar volume over the last `days` bars, and the latest volume against the `days` before it.
+ * Bars are oldest first; fewer than two gives undefined.
  */
 export function barFeatures(bars: readonly DailyBar[], days: number): BarFeatures | undefined {
     const latest = bars.at(-1);

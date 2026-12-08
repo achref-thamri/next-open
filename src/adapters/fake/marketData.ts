@@ -22,7 +22,7 @@ export class FakeMarketData implements MarketData {
     ): Promise<Map<Ticker, DailyBar[]>> {
         await this.failures.check("getDailyBars");
         this.barRequests.push([...tickers]);
-        // Like Alpaca: one symbol it has never heard of fails the whole request (B3SA3, 2026-11-09).
+        // Like Alpaca: one symbol it has never heard of fails the whole request (B3SA3).
         const unknown = tickers.find(
             (ticker) => !this.bars.has(ticker) && !this.assets.some((asset) => asset.ticker === ticker),
         );

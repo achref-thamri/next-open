@@ -73,7 +73,7 @@ async function analyse(deps: AppDeps, runId: string, asOf: TradingDate, tradeDat
     const newsTickers = new Set(marketNews.flatMap((item) => item.tickers));
 
     // A year of bars for everything that could be a candidate, including the virtual portfolios' holdings.
-    // News also tags tickers the broker doesn't list (B3SA3 in Brazil, 2026-11-09), and one of those makes Alpaca
+    // News also tags tickers the broker doesn't list (B3SA3, a Brazilian stock), and one of those makes Alpaca
     // refuse the whole bars request, so only tradable tickers and current holdings go in.
     const assets = await marketData.listTradableAssets();
     const tradable = new Set(assets.map((asset) => asset.ticker));
