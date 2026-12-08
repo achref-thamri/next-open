@@ -1,9 +1,18 @@
 # Architecture
 
-One long-running Node process, structured as ports and adapters so that vendors, storage and deployment shape can
-change without touching the trading logic.
+One long-running Node process. The trading logic doesn't know which broker, LLM or database it talks to, so any of
+them can be swapped without touching it.
 
 ## Layers
+
+```mermaid
+flowchart LR
+    M["main.ts / compose.ts<br/>wires it together"] --> A["app<br/>one file per job"]
+    A --> C["core<br/>pure logic, no I/O"]
+    A --> P["ports<br/>interfaces"]
+    AD["adapters<br/>Alpaca, FMP, Finnhub,<br/>Anthropic, Telegram, SQLite"] -. implement .-> P
+    M --> AD
+```
 
 | Layer       | Folder                          | Rules                                                                                                                                                                   |
 | ----------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,8 +22,8 @@ change without touching the trading logic.
 | Use cases   | `src/app`                       | One file per job or command. Orchestrate core logic through ports; receive all dependencies as one `AppDeps` object.                                                    |
 | Composition | `src/compose.ts`, `src/main.ts` | Read config, build adapters, inject them, start the scheduler and Telegram.                                                                                             |
 
-Dependencies only point inward. `core` imports nothing outside itself; `app` imports `core` and `ports`, never an
-adapter. Swapping Alpaca for another broker, or SQLite for Postgres, is a new adapter and a line in `compose.ts`.
+Imports only point inward: `core` imports nothing else, and `app` never imports an adapter. Another broker or
+database is a new adapter plus one line in `compose.ts`.
 
 ## Code layout
 
@@ -45,9 +54,9 @@ broker calendar, so holidays and half days need no special code.
 | `evening_analysis`  | close + 30 min      | 90 min | Candidates, earnings dates, Claude decision, validation, sizing, risk checks, proposals |
 | `weekly_report`     | Sunday 10:00        | 12 h   | Performance against the benchmark and the go-live gate                                  |
 
-Each job runs at most once per date; the run record in SQLite survives restarts. A job that cannot start inside its
-window is recorded as missed and alerted, never run late on stale prices ([ADR 0006](adr/0006-missed-jobs-are-never-replayed.md)).
-Jobs run one at a time in the background so the minute tick and the health check heartbeat keep going.
+Each job runs at most once a day, and the run record survives restarts. A job that can't start inside its window is
+marked missed and alerted, never run late ([ADR 0006](adr/0006-missed-jobs-are-never-replayed.md)). Jobs run one at a
+time, in the background, so the scheduler tick and health check keep going.
 
 ## A proposal's path
 
@@ -74,8 +83,20 @@ sequenceDiagram
     X->>B: bracket limit orders, client_order_id = proposal id
 ```
 
-Invalid model output means no trades that day and an alert, never a partial run. The full prompt, response, model id,
-token usage and cost are stored per call so any decision can be replayed and explained (`/why TICKER`).
+If the model's answer doesn't validate, there are no trades that day and an alert goes out. Every call's prompt,
+answer, model, tokens and cost are stored, which is what `/why TICKER` reads.
+
+### Proposal statuses
+
+```mermaid
+stateDiagram-v2
+    [*] --> pending: evening analysis
+    pending --> approved: Approve tap (automatic on paper)
+    pending --> rejected: Reject tap
+    pending --> expired: not approved by the open
+    approved --> executed: order placed
+    approved --> rejected: fails the risk rules at the open
+```
 
 ## Risk checks
 
@@ -93,13 +114,16 @@ or reject, and the reason is stored and shown in Telegram.
 9. Daily loss (−3% against the previous close): reject buys, halt and alert. Sells still go through, since they
    only lower the money at risk.
 
-Limits come from config (`src/config/schema.ts`), validated at startup. The defaults are sized for an account of
-about $3,000 ([ADR 0009](adr/0009-sized-for-a-small-account.md)). Before the rules, a buy's stop-loss is widened to at least 3.5 typical daily moves (capped at 25%); the decisions
-table keeps the model's own value. A holding bought 10 or more days ago that is up less than 3% is turned into a sell
-([ADR 0013](adr/0013-short-term-holding.md)), and so is a holding that closed at or below its stop-loss, taken from
-its latest buy proposal ([ADR 0015](adr/0015-stop-loss-on-the-close.md)). The evening also leaves out stocks
-whose single share costs more than a full position, since they could never be bought. Any reserved cash (`reservedCashUsd`) is
-taken off the account when it is read from the broker, before sizing and every rule.
+Limits come from `src/config/schema.ts` and are checked at startup. The defaults suit an account of about $3,000
+([ADR 0009](adr/0009-sized-for-a-small-account.md)).
+
+Before the rules run, the evening also:
+
+- widens a buy's stop-loss to at least 3.5 typical daily moves, at most 25% (the decisions table keeps the model's value)
+- turns a holding into a sell if it was bought 10+ days ago and is up less than 3% ([ADR 0013](adr/0013-short-term-holding.md))
+- turns a holding into a sell if it closed at or below its stop-loss ([ADR 0015](adr/0015-stop-loss-on-the-close.md))
+- drops stocks where one share costs more than a full position
+- takes any reserved cash (`reservedCashUsd`) off the account before sizing
 
 ## Data
 
@@ -112,37 +136,31 @@ SQLite (better-sqlite3) with versioned migrations (`PRAGMA user_version`, `src/a
 | Universe cache      | `profiles`, `liquid_lists`, `api_usage`                                  |
 | Strategy comparison | `shadow_portfolios`, `shadow_orders`, `shadow_fills`, `shadow_snapshots` |
 
-The broker is the source of truth for positions and cash; the database records what Next Open intended and why.
+The broker is the truth for positions and cash. The database records what Next Open meant to do and why.
 
 ## Strategy comparison
 
-Next to the real (paper) account, virtual portfolios start with the same capital and see the same data each
-evening: `claude_patient` (a second prompt that favours few trades and long holds), `momentum` (a weekly rule-based
-rebalance, no LLM, as many equal positions as the limits allow), two exit-rule variants that copy the real account's
-decisions without another LLM call (`claude_close_stop` checks the stop-loss only at the close, `claude_time_exit`
-keeps the stop-loss at the broker during the day, as the real account did before ADR 0015, and sells anything held
-more than 28 days), and a VT buy-and-hold benchmark. A portfolio added later is reported from its
-own first day. `core/simulation.ts` fills their orders from the next day's bars
-(limit vs open, stop before target on the same day, gaps). Daily and weekly reports compare all of them, after fees
-and estimated Danish tax, so the paper period answers whether the LLM adds anything over a simple rule.
+The virtual portfolios start with the same money and see the same data as the real account. The README has the
+list. In code they are `claude_patient`, `momentum`, `claude_close_stop`, `claude_time_exit` and the VT benchmark.
+A portfolio added later is reported from its own first day.
+
+`core/simulation.ts` fills their orders from the next day's bars: a limit against the open, the stop before the
+target if both are hit the same day, and gaps. The reports compare all of them after fees and estimated Danish tax.
 
 ## Failure handling
 
-- External calls retry transient errors with backoff (`lib/retry.ts`); persistent failure fails the job and alerts.
-- Daily vendor quotas are budgeted per day in SQLite (`api_usage`); hitting one pauses the job until the next day
-  instead of failing it.
-- Orders use `client_order_id` derived from the proposal id, so retries and restarts cannot double-submit.
-- At the open, an order that errors does not stop the others. After a timeout or 5xx the order is looked up by its
-  client order id, since it may have reached the broker. The "Orders for…" message lists every order either way.
-- A sell moves the position's take-profit to the sell price, so the stop-loss stays until the shares are sold
+- Calls to outside services retry with backoff (`lib/retry.ts`). If they keep failing, the job fails and alerts.
+- Free-tier quotas are counted per day (`api_usage`). Hitting one pauses the job until the next day.
+- Each order's `client_order_id` comes from the proposal id, so a retry or restart can't place it twice.
+- At the open, one failed order doesn't stop the others. After a timeout the order is looked up by that id, since it
+  may have reached the broker anyway.
+- A sell moves the take-profit to the sell price, so the stop-loss stays until the shares are gone
   ([ADR 0016](adr/0016-sells-move-the-take-profit.md)).
-- Telegram polling that fails is retried every 5 minutes, with one alert per outage (`lib/keepPolling.ts`).
-- An end-of-day summary that fails to send is logged as a warning and the run still succeeds, since the day is
-  already saved. It is not resent: after a Telegram timeout the message may have arrived anyway.
-- On shutdown each step runs even if one before it fails, and the running job gets up to 100 seconds to finish
-  (`lib/shutdown.ts`). Docker's `stop_grace_period` is 2 minutes, above that limit.
-- At startup Next Open switches margin and short selling off at the broker and refuses to run if it cannot verify it.
-- Going live needs both `TRADING_MODE=live` and a `/golive` confirmation in Telegram.
+- Telegram polling retries every 5 minutes, with one alert per outage (`lib/keepPolling.ts`).
+- A daily summary that fails to send is only a warning. It isn't resent, since it may have arrived.
+- On shutdown the running job gets up to 100 seconds (`lib/shutdown.ts`). Docker waits 2 minutes.
+- At startup margin and short selling are switched off at the broker. If that can't be checked, it won't start.
+- Live trading needs both `TRADING_MODE=live` and `/golive` in Telegram.
 
 ## Testing
 
