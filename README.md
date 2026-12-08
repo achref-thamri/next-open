@@ -11,7 +11,7 @@ next open. Real money only comes after it beats a buy-and-hold benchmark.
   <img src="docs/images/telegram-report.png" width="400" alt="A /report reply in Telegram: returns, drawdown, the go-live checklist and every strategy compared">
 </p>
 
-_Example messages on made-up data. Real results are under [Status](#status)._
+_Example messages on made-up data._
 
 ## The idea
 
@@ -126,11 +126,9 @@ npm run dev                  # the scheduler and Telegram
 
 [Running and deploying](docs/operations.md) covers the settings, going live, the dry run, deployment and backups.
 
-## Status
+## Going live
 
-Paper trading on Alpaca with a $2,900 account. `/report` in Telegram has the current results against the benchmark.
-
-Going live needs three months of paper results that beat the benchmark after fees and tax, a drawdown at most 5
+It runs on an Alpaca paper account until the go-live rules pass. Going live needs three months of paper results that beat the benchmark after fees and tax, a drawdown at most 5
 points worse, and no unexplained failures in the last 30 days.
 
 ## More
