@@ -128,8 +128,8 @@ npm run dev                  # the scheduler and Telegram
 
 ## Going live
 
-It runs on an Alpaca paper account until the go-live rules pass. Going live needs three months of paper results that beat the benchmark after fees and tax, a drawdown at most 5
-points worse, and no unexplained failures in the last 30 days.
+It runs on an Alpaca paper account until the go-live rules pass: three months of paper results that beat the
+benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplained failures in the last 30 days.
 
 ## More
 
