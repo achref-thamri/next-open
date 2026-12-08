@@ -20,3 +20,4 @@ Short records of decisions that shape the code: the context, what was decided, a
 | [0014](0014-backtest-of-the-rules.md)               | Larger stocks and wider stops, from a backtest            |
 | [0015](0015-stop-loss-on-the-close.md)              | The stop-loss is checked on the close                     |
 | [0016](0016-sells-move-the-take-profit.md)          | Sells move the bracket's take-profit                      |
+| [0017](0017-where-the-profit-comes-from.md)         | Where the backtest's profit comes from                    |
