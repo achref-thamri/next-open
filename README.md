@@ -61,13 +61,14 @@ The limits are defaults in [`src/config/schema.ts`](src/config/schema.ts) and a 
 ### How a position ends
 
 ```mermaid
-flowchart LR
-    B["Bought at<br/>the open"] --> H["Held"]
-    H -- "reaches the take-profit" --> S["Sold"]
-    H -- "closes below the stop" --> S
-    H -- "10 days, up less than 3%" --> S
-    H -- "LLM says sell" --> S
-    H -- "crash: falls to the<br/>broker's backup stop" --> S
+flowchart TD
+    B["Bought at the open"] --> H["Held"]
+    H --> T["Hits the take-profit"]
+    H --> C["Closes below the stop"]
+    H --> D["10 days, up less than 3%"]
+    H --> L["LLM says sell"]
+    H --> K["Crash hits the broker's backup stop"]
+    T & C & D & L & K --> S["Sold"]
 ```
 
 The stop is at least 3.5 times the stock's usual daily move (at most 25%), so normal swings don't hit it. It's checked
