@@ -18,7 +18,7 @@ invested.
   not exceed 2% of equity. It runs after the position cap, so a 20% position needs a stop of 10% or less.
 - The prompt asks for 70 to 90% invested over several positions, cash only for a reason it can name, stops at 2.5
   to 4 typical daily moves, and wide take-profits since later decisions sell winners.
-- The patient AI gets the same stop floor. The momentum rule's 15% stop now sizes its positions to about 13%
+- The patient LLM gets the same stop floor. The momentum rule's 15% stop now sizes its positions to about 13%
   instead of 18%.
 - 2026-12-05: the floor is 3.5 typical daily moves instead of 2.5, and the prompt asks for 3.5 to 5, after a
   ten-year backtest of the rules ([ADR 0014](0014-backtest-of-the-rules.md)).
