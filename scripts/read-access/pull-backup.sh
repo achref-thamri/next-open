@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Copies the newest nightly backup to this Mac over the read-only key and keeps the last 8, so a lost server doesn't
-# take the only backups with it. install.sh runs it hourly:  bash scripts/read-access/pull-backup.sh
-# With a healthchecks.io URL in ~/Backups/next-open/.ping-url, each copy reports success or failure there.
-# It copies only once the newest copy here is 6 days old, so a Mac that was off or asleep catches up when it's on,
-# and a dropped connection is retried the next hour instead of reporting a failure.
+# take the only backups with it. Run weekly (install.sh schedules it):  bash scripts/read-access/pull-backup.sh
+# With a healthchecks.io URL in ~/Backups/next-open/.ping-url, each run reports success or failure there.
+# A dropped connection is retried twice, 5 minutes apart, before the run counts as failed.
 set -euo pipefail
 dir="$HOME/Backups/next-open"
 keep=8
@@ -13,14 +12,17 @@ report() { [[ -z $ping_url ]] || curl -fsS -m 10 --retry 3 -o /dev/null "$ping_u
 trap 'report /fail' ERR
 
 file="$dir/next-open-$(date +%F).db"
-if [[ -n $(find "$dir" -name 'next-open-*.db' -mtime -6) ]]; then
-    exit 0
-fi
-if ! ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 next-open-read no-backup >"$file.tmp"; then
-    rm -f "$file.tmp"
-    echo "$(date '+%F %R') copy failed, trying again in an hour" >&2
-    exit 1
-fi
+attempt=1
+until ssh -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 next-open-read no-backup >"$file.tmp"; do
+    if ((attempt == 3)); then
+        rm -f "$file.tmp"
+        report /fail
+        exit 1
+    fi
+    echo "$(date '+%F %R') copy failed (attempt $attempt of 3), trying again in 5 minutes" >&2
+    sleep 300
+    attempt=$((attempt + 1))
+done
 if [[ $(sqlite3 "file:$file.tmp?immutable=1" "pragma integrity_check") != ok ]]; then
     echo "the copy is not a sound SQLite file" >&2
     report /fail
