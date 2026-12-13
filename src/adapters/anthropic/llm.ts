@@ -5,7 +5,7 @@ import type { Llm, LlmCallRecord, LlmDecisionOutput, LlmPrompt, LlmResult } from
 
 /** USD per million tokens (cache writes cost 1.25× input). Update when Anthropic changes prices. */
 const PRICES: ReadonlyMap<string, { input: number; output: number; cacheRead: number }> = new Map([
-    ["claude-sonnet-5-5", { input: 2, output: 10, cacheRead: 0.2 }],
+    ["claude-sonnet-5-5", { input: 2, output: 10, cacheRead: 0.1 }],
     ["claude-opus-5-5", { input: 4, output: 20, cacheRead: 0.2 }],
 ]);
 

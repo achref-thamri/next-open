@@ -62,8 +62,8 @@ describe("AnthropicLlm", () => {
             outputTokens: 1_500,
             durationMs: 250,
         });
-        // 12,000 × $2 + 2,000 × $0.20 + 1,500 × $10 per million
-        expect(result.call.costUsd).toBeCloseTo(0.0394, 6);
+        // 12,000 × $2 + 2,000 × $0.10 + 1,500 × $10 per million
+        expect(result.call.costUsd).toBeCloseTo(0.0392, 6);
         expect(validateDecisions(result.output, shortlist, new Set(), limits).ok).toBe(true);
     });
 
@@ -132,7 +132,7 @@ describe("AnthropicLlm", () => {
     it("prices an answer from an unlisted fallback model at the configured model's price", async () => {
         const other: BetaMessage = { ...fixture("valid.json"), model: "claude-future-9" };
 
-        expect((await llm(other).adapter.decide(prompt)).call.costUsd).toBeCloseTo(0.0394, 6);
+        expect((await llm(other).adapter.decide(prompt)).call.costUsd).toBeCloseTo(0.0392, 6);
     });
 
     it("refuses a configured model without a price, so LLM costs never read 0", () => {
