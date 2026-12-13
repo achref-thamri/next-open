@@ -37,10 +37,12 @@ Results count after fees and estimated Danish tax, against other strategies that
 | Momentum (virtual)       | No LLM: the 5 best 3-month gainers still rising, rebalanced weekly            |
 | Close-stop LLM (virtual) | The real account's picks, but the stop-loss is only checked at the close      |
 | Time-exit LLM (virtual)  | The real account's picks with the old intraday stop; sells after 28 days      |
+| Random pick (virtual)    | A random stock from the same list for each real buy, same size and rules      |
 | VT buy-and-hold          | The global stock ETF bought on day one and never sold (the benchmark to beat) |
 
 The virtual ones are simulated from daily bars. The close-stop and time-exit ones copy the real account's picks, so
-any difference between them comes from the exit rule alone.
+any difference between them comes from the exit rule alone. Random pick buys as often as the real account and exits
+by the same rules, so any difference comes from which stocks the LLM chose.
 
 ## Risk rules
 
@@ -138,7 +140,7 @@ benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplai
 - The uptrend filter is real: the same rules on random stocks of the same volatility lose money. But since 2021 the
   whole system has a lower Sharpe than holding VT ([ADR 0017](docs/adr/0017-where-the-profit-comes-from.md)).
 - Many ideas failed out of sample: market-trend filters, trailing stops, pullback entries, other hold times.
-- Whether the LLM beats random picks from its own list can only be measured live.
+- Whether the LLM beats random picks from its own list can only be measured live, which the Random pick portfolio does.
 
 ## Limits
 

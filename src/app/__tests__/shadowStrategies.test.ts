@@ -90,6 +90,63 @@ describe("virtual strategies", () => {
         }
     });
 
+    it("swaps each of the real account's buys for a random stock from the same list", async () => {
+        await runEveningAnalysis(h);
+
+        const orders = await h.repos.shadow.pendingOrders("random", NEXT);
+        expect(orders).toHaveLength(1);
+        expect([AAA, BBB]).toContain(orders[0]?.ticker);
+        expect(orders[0]).toMatchObject({ side: "buy", reasoning: "Random pick in place of AAA." });
+        expect(h.llm.prompts).toHaveLength(2);
+    });
+
+    it("picks the same stocks when the same evening runs again", async () => {
+        await runEveningAnalysis(h);
+        const again = harness();
+        seedStock(again, "AAA", { lastMove: 0.05, lastVolumeMultiple: 3 });
+        seedStock(again, "BBB", { lastMove: -0.02 });
+        seedStock(again, "SPY");
+        seedStock(again, "VT");
+        await seedLiquidList(again, ["AAA", "BBB"]);
+        again.llm.respondWith(() => llmOutput(decision("AAA")));
+
+        await runEveningAnalysis(again);
+
+        const ticker = async (harnessed: Harness) =>
+            (await harnessed.repos.shadow.pendingOrders("random", NEXT)).map((shadowOrder) => shadowOrder.ticker);
+        expect(await ticker(again)).toEqual(await ticker(h));
+    });
+
+    it("sells random picks that stalled, like the real account", async () => {
+        seedStock(h, "OLD");
+        seedStock(h, "NEW");
+        const position = (ticker: string, openedOn: string) => ({
+            ticker: toTicker(ticker),
+            qty: 10,
+            cost: 100_000,
+            stopLossPrice: undefined,
+            takeProfitPrice: undefined,
+            openedOn: toTradingDate(openedOn),
+            lastPrice: cents(10_000),
+        });
+        await h.repos.shadow.openAccount({
+            strategy: "random",
+            portfolio: {
+                cash: cents(9_800_000),
+                positions: [position("OLD", "2026-10-20"), position("NEW", "2026-10-30")],
+            },
+            startDate: ASOF,
+            startValue: cents(10_000_000),
+        });
+
+        await runEveningAnalysis(h);
+
+        const orders = await h.repos.shadow.pendingOrders("random", NEXT);
+        expect(orders.filter((shadowOrder) => shadowOrder.side === "sell")).toMatchObject([
+            { ticker: toTicker("OLD"), qty: 10 },
+        ]);
+    });
+
     it("sells what the time-exit portfolio has held for more than 28 days", async () => {
         seedStock(h, "OLD");
         seedStock(h, "NEW");
