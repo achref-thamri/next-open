@@ -52,5 +52,10 @@
     },
     "overrides": {
         "minimatch": "11.0.10"
+    },
+    "allowScripts": {
+        "esbuild": false,
+        "fsevents": false,
+        "better-sqlite3": false
     }
 }
