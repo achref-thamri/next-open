@@ -79,7 +79,6 @@ export interface PromptSources {
     limits: RiskLimits;
     /** Next earnings report per ticker; tickers without one in the window are missing. */
     earnings?: ReadonlyMap<Ticker, TradingDate>;
-    style?: string;
 }
 
 export function promptInput(s: PromptSources): PromptInput {
@@ -153,7 +152,6 @@ export function promptInput(s: PromptSources): PromptInput {
             };
         }),
         limits: s.limits,
-        ...(s.style === undefined ? {} : { style: s.style }),
     };
 }
 

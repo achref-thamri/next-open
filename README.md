@@ -30,19 +30,15 @@ flowchart LR
 
 Results count after fees and estimated Danish tax, against other strategies that see the same data:
 
-| Strategy                 | Trades                                                                        |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| LLM, real account        | The model's daily decisions, placed on the Alpaca paper account               |
-| Patient LLM (virtual)    | Same model and data, told to hold for weeks; at most 3 orders a day           |
-| Momentum (virtual)       | No LLM: the 5 best 3-month gainers still rising, rebalanced weekly            |
-| Close-stop LLM (virtual) | The real account's picks, but the stop-loss is only checked at the close      |
-| Time-exit LLM (virtual)  | The real account's picks with the old intraday stop; sells after 28 days      |
-| Random pick (virtual)    | A random stock from the same list for each real buy, same size and rules      |
-| VT buy-and-hold          | The global stock ETF bought on day one and never sold (the benchmark to beat) |
+| Strategy              | Trades                                                                        |
+| --------------------- | ----------------------------------------------------------------------------- |
+| LLM, real account     | The model's daily decisions, placed on the Alpaca paper account               |
+| Momentum (virtual)    | No LLM: the 5 best 3-month gainers still rising, rebalanced weekly            |
+| Random pick (virtual) | A random stock from the same list for each real buy, same size and rules      |
+| VT buy-and-hold       | The global stock ETF bought on day one and never sold (the benchmark to beat) |
 
-The virtual ones are simulated from daily bars. The close-stop and time-exit ones copy the real account's picks, so
-any difference between them comes from the exit rule alone. Random pick buys as often as the real account and exits
-by the same rules, so any difference comes from which stocks the LLM chose.
+The virtual ones are simulated from daily bars. Random pick buys as often as the real account and exits by the same
+rules, so any difference comes from which stocks the LLM chose.
 
 ## Risk rules
 

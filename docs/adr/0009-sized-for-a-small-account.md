@@ -17,8 +17,8 @@ withdrawals keep it low. Trades themselves are commission-free.
 
 - Risk defaults: at most 5 positions of up to 20% each, 10% cash, and up to 40% of equity traded per day. 40% lets
   one full position be swapped for another in a day (a 20% sell and a 20% buy).
-- Stocks whose single share costs more than a full position are left out of the shortlist, for the LLM and the
-  patient variant, and out of momentum's ranking. The cutoff is equity times the position cap, so it grows with
+- Stocks whose single share costs more than a full position are left out of the shortlist, for the LLM, and out of
+  momentum's and random's rankings. The cutoff is equity times the position cap, so it grows with
   the account.
 - Any target weight above zero buys at least one share, even when the target is worth less than a share. On the
   first $2,900 evening the LLM picked AVGO at 12% ($348) and AMD at 10% ($290), both under one share, so both rounded

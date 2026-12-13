@@ -57,8 +57,8 @@ Median of 20 seeds, January 2017 to 4 December 2026, 0.1% slippage a side:
 
 ## Consequences
 
-- About 600 of the roughly 1,800 liquid stocks pass, down from all of them. The momentum and patient portfolios use
-  the same list, so the comparison stays fair.
+- About 600 of the roughly 1,800 liquid stocks pass, down from all of them. The virtual portfolios use the same
+  list, so the comparison stays fair.
 - Wider stops mean smaller positions through the 2% risk rule, so the account holds a little more cash.
 - Even with both changes the backtest only roughly matches VT. It doesn't beat it.
 - The settings next to the chosen ones ($100M and $500M, 3 and 4 daily moves, with the close stop from ADR 0015)

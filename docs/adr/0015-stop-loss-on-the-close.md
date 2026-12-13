@@ -41,7 +41,7 @@ with the broker stop.
   the close.
 - Losses past the stop can be larger than before, up to the broker stop, so the 2% risk per trade is a target, not a
   cap. The backtest's drawdown still fell.
-- `claude_time_exit` keeps the old stop at the broker, so the comparison with the previous rule continues.
+- `claude_time_exit` kept the old stop at the broker to compare against the previous rule, until #145 removed it.
 - Positions bought before this change keep their old stop legs until they are sold; the close check applies to them
   as well.
 - The go-live clock keeps running (see ADR 0010).

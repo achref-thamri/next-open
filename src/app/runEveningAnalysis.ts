@@ -172,18 +172,13 @@ async function analyse(deps: AppDeps, runId: string, asOf: TradingDate, tradeDat
         failure = error instanceof Error ? error : new Error(String(error));
     }
     await proposeShadowOrders(deps, {
-        runId,
         asOf,
         tradeDate,
         candidates,
         eligible,
         history,
-        marketNews,
-        contextTickers,
-        newsSince: since,
         startEquity: state.account.equity,
         liveDecisions,
-        earnings,
     });
     if (failure !== undefined) throw failure;
     return result ?? { status: "succeeded" };

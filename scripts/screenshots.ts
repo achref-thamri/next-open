@@ -139,15 +139,15 @@ function demoReport(): string {
         gate,
     };
 
-    const patient = walk(11, days.length, 0.0006, 0.007);
+    const random = walk(11, days.length, 0.0002, 0.011);
     const momentum = walk(5, days.length, 0.0005, 0.012);
     const comparison: StrategyComparison = {
         since: days[0] ?? today,
         days: days.length,
         results: [
             { name: "LLM (real paper account)", isBenchmark: false, trades: 6, winRate: 4 / 6, ...stats(account) },
-            { name: "Patient LLM", isBenchmark: false, trades: 2, winRate: 1 / 2, ...stats(patient) },
             { name: "Momentum rule", isBenchmark: false, trades: 9, winRate: 5 / 9, ...stats(momentum) },
+            { name: "Random pick", isBenchmark: false, trades: 6, winRate: 3 / 6, ...stats(random) },
             { name: "VT buy-and-hold", isBenchmark: true, trades: 0, winRate: undefined, ...stats(benchmark) },
         ],
     };
