@@ -18,8 +18,7 @@ lose more than that. The model couldn't see report dates, so it could buy a stoc
 - Each candidate in the prompt gets `daysToEarnings` when a report is due in that window. The prompt asks the model
   not to open or add to a position in the last few days before a report unless the case rests on the report, and
   then to keep it small.
-- The patient LLM portfolio gets the same dates. If the calendar request fails, the run goes on without them and
-  logs a warning.
+- If the calendar request fails, the run goes on without the dates and logs a warning.
 
 ## Consequences
 

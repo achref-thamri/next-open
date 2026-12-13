@@ -20,12 +20,10 @@ intraday data.
 - A time limit in code: a holding still open `maxStallDays` (10) calendar days after it was bought is sold unless it
   is up at least `minGainToKeepPct` (3%). The decisions table keeps the model's answer; the proposal is a sell with
   the reason stated.
-- The patient LLM portfolio keeps its weeks-to-months horizon and has no time limit, so it shows what the change
-  costs or gains.
 
 ## Consequences
 
 - More trades, so more spread paid and more small realised gains and losses for tax.
-- Winners can be cut early by the closer take-profit. Compare against the patient portfolio and the time-exit
-  portfolio before moving the numbers.
+- Winners can be cut early by the closer take-profit. Compare against the momentum and random portfolios before
+  moving the numbers.
 - The go-live clock keeps running (see ADR 0010).

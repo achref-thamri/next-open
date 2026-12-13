@@ -7,18 +7,14 @@ import { bracketPrices, oneShareFits } from "../core/sizing.js";
 import { momentumDecisions, momentumRules } from "../core/strategies/momentum.js";
 import type { Candidate, DailyBar, Decision, Ticker, TradingDate } from "../core/types.js";
 import { rankCandidates } from "../core/universe/ranking.js";
-import type { NewsItem } from "../ports/news.js";
 import type { ShadowAccount, ShadowOrder, StrategyId } from "../ports/repositories.js";
-import { promptInput, sizeDecisions, withStopFloors, withTimeStops } from "./analysisShared.js";
-import { addDays, weekOf } from "./calendar.js";
+import { sizeDecisions, withStopFloors, withTimeStops } from "./analysisShared.js";
+import { weekOf } from "./calendar.js";
 import type { AppDeps } from "./deps.js";
-import { buildPrompt } from "./prompt.js";
 import type { BrokerState } from "./sync.js";
-import { validateDecisions } from "./validateDecisions.js";
 
 /** What the evening run already gathered, shared by every strategy. */
 export interface ShadowContext {
-    runId: string;
     asOf: TradingDate;
     tradeDate: TradingDate;
     /** Every candidate built tonight, including the shadow portfolios' holdings. */
@@ -27,21 +23,15 @@ export interface ShadowContext {
     eligible: readonly Candidate[];
     /** A year of daily bars (at least three months for momentum). */
     history: ReadonlyMap<Ticker, DailyBar[]>;
-    marketNews: NewsItem[];
-    contextTickers: Ticker[];
-    newsSince: Date;
     /** Starting value of a new virtual portfolio: the real account's equity, so all start equal. */
     startEquity: Cents;
     /** Tonight's decisions for the real account; empty when its run failed. */
     liveDecisions: readonly Decision[];
-    /** Next earnings report per ticker, as the real account's prompt sees it. */
-    earnings?: ReadonlyMap<Ticker, TradingDate>;
 }
 
 interface ShadowStrategy {
     id: Exclude<StrategyId, "claude">;
     name: string;
-    limits(risk: RiskLimits): RiskLimits;
     /** Check the stop-loss against the close only, instead of the day's low. */
     stopAtClose?: boolean;
     decide(
@@ -53,25 +43,10 @@ interface ShadowStrategy {
     ): Promise<Decision[]>;
 }
 
-const PATIENT_STYLE = `This portfolio is managed patiently. Hold positions for weeks to months and let the protective \
-orders handle normal swings. Open a new position only on a clear, lasting reason, at most two a week. Sell only \
-when the reason for holding is gone. When in doubt, hold. This replaces the one-to-two-week horizon above: no \
-position is sold here for being held too long, and the take-profit can be wide.`;
-
-/** Time-exit sells what is still held this long after buying, about 20 trading days. */
-const TIME_EXIT_DAYS = 28;
-
 export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
-    {
-        id: "claude_patient",
-        name: "Patient LLM",
-        limits: (risk) => ({ ...risk, maxOrdersPerDay: Math.min(risk.maxOrdersPerDay, 3) }),
-        decide: patientDecisions,
-    },
     {
         id: "momentum",
         name: "Momentum rule",
-        limits: (risk) => risk,
         decide: (_deps, ctx, _account, state, limits) => {
             const holdings = new Set(state.positions.map((position) => position.ticker));
             // Rebalance on the last trading day of the week, and on the first run.
@@ -85,31 +60,8 @@ export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
         },
     },
     {
-        id: "claude_close_stop",
-        name: "Close-stop LLM",
-        limits: (risk) => risk,
-        stopAtClose: true,
-        decide: (_deps, ctx, _account, state) => Promise.resolve(copiedDecisions(ctx, state)),
-    },
-    {
-        id: "claude_time_exit",
-        name: "Time-exit LLM",
-        limits: (risk) => risk,
-        decide: (_deps, ctx, account, state) => {
-            const copied = copiedDecisions(ctx, state);
-            const decided = new Set(copied.map((decision) => decision.ticker));
-            const expired = account.portfolio.positions.filter(
-                (virtualPosition) =>
-                    !decided.has(virtualPosition.ticker) &&
-                    addDays(virtualPosition.openedOn, TIME_EXIT_DAYS) < ctx.asOf,
-            );
-            return Promise.resolve([...copied, ...expired.map((virtualPosition) => timeExit(virtualPosition.ticker))]);
-        },
-    },
-    {
         id: "random",
         name: "Random pick",
-        limits: (risk) => risk,
         stopAtClose: true,
         decide: (deps, ctx, account, state, limits) =>
             Promise.resolve(randomDecisions(deps, ctx, account, state, limits)),
@@ -181,27 +133,6 @@ function seededRandom(seed: string): () => number {
     };
 }
 
-/** The real account's buys, and its sells of what this portfolio holds. No extra LLM call. */
-function copiedDecisions(ctx: ShadowContext, state: BrokerState): Decision[] {
-    const held = new Set(state.positions.map((position) => position.ticker));
-    return ctx.liveDecisions.filter(
-        (decision) => decision.action === "buy" || (decision.action === "sell" && held.has(decision.ticker)),
-    );
-}
-
-function timeExit(ticker: Ticker): Decision {
-    return {
-        ticker,
-        action: "sell",
-        targetWeight: 0,
-        confidence: 3,
-        stopLossPct: 0,
-        takeProfitPct: 0,
-        horizonDays: 0,
-        reasoning: `Held more than ${TIME_EXIT_DAYS} days without hitting its stop or target.`,
-    };
-}
-
 /** Tickers held by any virtual portfolio, so the evening run builds candidates for them too. */
 export async function shadowHoldings(deps: AppDeps): Promise<Ticker[]> {
     const tickers: Ticker[] = [];
@@ -239,7 +170,7 @@ async function proposeFor(deps: AppDeps, ctx: ShadowContext, strategy: ShadowStr
         })),
     };
     const state = asBrokerState(marked, snapshots.at(-1)?.equity ?? account.startValue);
-    const limits = strategy.limits(config.risk);
+    const limits = config.risk;
 
     const decisions = await strategy.decide(deps, ctx, account, state, limits);
     const closes = new Map([...ctx.candidates.values()].map((candidate) => [candidate.ticker, candidate.close]));
@@ -290,67 +221,6 @@ async function openAccount(deps: AppDeps, strategy: StrategyId, ctx: ShadowConte
     const opened = await deps.repos.shadow.getAccount(strategy);
     if (!opened) throw new Error(`Could not open the ${strategy} portfolio`);
     return opened;
-}
-
-/** The patient LLM variant: the same data and model, its own portfolio, and a patient style. */
-async function patientDecisions(
-    deps: AppDeps,
-    ctx: ShadowContext,
-    account: ShadowAccount,
-    state: BrokerState,
-    limits: RiskLimits,
-): Promise<Decision[]> {
-    const held = new Set(state.positions.map((position) => position.ticker));
-    const pool: Candidate[] = [];
-    for (const c of ctx.eligible) {
-        if (held.has(c.ticker) || !oneShareFits(c.close, state.account.equity, limits.maxPositionWeight)) continue;
-        pool.push({ ...c, isHolding: false });
-    }
-    for (const ticker of held) {
-        const c = ctx.candidates.get(ticker);
-        if (!c) throw new Error(`No price data for ${ticker}`);
-        pool.push({ ...c, isHolding: true });
-    }
-    const shortlist = rankCandidates(pool, deps.config.universe.maxCandidates);
-    const tickerNews = await deps.news.getNews({
-        since: ctx.newsSince,
-        until: deps.clock.now(),
-        tickers: shortlist.map((candidate) => candidate.ticker),
-        limit: 100,
-    });
-    const prompt = buildPrompt(
-        promptInput({
-            asOf: ctx.asOf,
-            tradeDate: ctx.tradeDate,
-            state,
-            shortlist,
-            history: ctx.history,
-            marketNews: ctx.marketNews,
-            tickerNews,
-            recentDecisions: [],
-            openDates: new Map(
-                account.portfolio.positions.map((virtualPosition) => [
-                    virtualPosition.ticker,
-                    virtualPosition.openedOn,
-                ]),
-            ),
-            contextTickers: ctx.contextTickers,
-            limits,
-            ...(ctx.earnings ? { earnings: ctx.earnings } : {}),
-            style: PATIENT_STYLE,
-        }),
-    );
-    const result = await deps.llm.decide(prompt);
-    await deps.repos.llmCalls.save(ctx.runId, result.call);
-    if (!result.ok) throw new Error(`invalid LLM output: ${result.error}`);
-    const validation = validateDecisions(
-        result.output,
-        new Set(shortlist.map((candidate) => candidate.ticker)),
-        held,
-        limits,
-    );
-    if (!validation.ok) throw new Error(`invalid LLM output: ${validation.errors.join("; ")}`);
-    return withStopFloors(validation.decisions, ctx.history);
 }
 
 /**

@@ -6,9 +6,9 @@ Date: 2026-12-05
 
 The stop-loss was a stop order at the broker, so any dip during the day sold the position. On 20 November the S&P
 500 fell 3.5% during the day and AMZN, ELF and SN were all stopped out; the market rose 4.3% the next session, and by
-4 December ELF and SN were 10% and 14% above their buy prices. The `claude_close_stop` portfolio, which copies the
-real account's trades but checks the stop on the close, was 0.4% up from 16 November to 4 December while the real
-account was 2.7% down.
+4 December ELF and SN were 10% and 14% above their buy prices. A virtual portfolio that copied the real account's
+trades but checked the stop on the close was 0.4% up from 16 November to 4 December while the real account was 2.7%
+down.
 
 The backtest from [ADR 0014](0014-backtest-of-the-rules.md) (larger stocks, 3.5-move stop floor, January 2017 to
 4 December 2026, median of 20 seeds) gives:
@@ -41,7 +41,6 @@ with the broker stop.
   the close.
 - Losses past the stop can be larger than before, up to the broker stop, so the 2% risk per trade is a target, not a
   cap. The backtest's drawdown still fell.
-- `claude_time_exit` keeps the old stop at the broker, so the comparison with the previous rule continues.
 - Positions bought before this change keep their old stop legs until they are sold; the close check applies to them
   as well.
 - The go-live clock keeps running (see ADR 0010).
