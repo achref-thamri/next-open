@@ -24,12 +24,12 @@ by phone. Overnight news can gap a stock far from the price the decision was bas
 
 ## Changes
 
-- 2026-11-14: the stop-loss and take-profit are measured from the previous close, not from the limit price. A buy
+- Since #87 the stop-loss and take-profit are measured from the previous close, not from the limit price. A buy
   usually fills below its limit, so a stop measured from the limit sat closer than the model asked for. On
   13 Nov CSCO filled at $100.47 with a 7% stop that was really 4.6%, and it was sold two hours later. The fill
   price isn't known when the bracket is placed, so the previous close is the closest stand-in. Both legs still stay
   at least a cent away from the limit, which Alpaca requires.
-- 2026-12-05: the bracket's stop leg sits twice as far from the previous close as the stop-loss (at most 50%). The
+- Since #123 the bracket's stop leg sits twice as far from the previous close as the stop-loss (at most 50%). The
   stop-loss itself is checked against the close in the evening ([ADR 0015](0015-stop-loss-on-the-close.md)).
-- 2026-12-07: a sell moves the bracket's take-profit to its limit price instead of cancelling the legs and placing
+- Since #129 a sell moves the bracket's take-profit to its limit price instead of cancelling the legs and placing
   a new order ([ADR 0016](0016-sells-move-the-take-profit.md)).
