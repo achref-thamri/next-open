@@ -4,7 +4,7 @@ Date: 2026-10-30
 
 ## Context
 
-Beating a benchmark on paper shows the account made money, not that the AI was the reason. A simple rule might do as
+Beating a benchmark on paper shows the account made money, not that the LLM was the reason. A simple rule might do as
 well for less cost and complexity.
 
 ## Decision
@@ -12,7 +12,7 @@ well for less cost and complexity.
 Next to the real paper account, virtual portfolios start with the same capital and see the same evening data:
 
 - `claude_patient`: a second prompt favouring few trades and long holds (one extra call, about $0.03 a day).
-- `momentum`: a rule-based weekly rebalance with no AI.
+- `momentum`: a rule-based weekly rebalance with no LLM.
 - VT buy-and-hold as the benchmark.
 
 `core/simulation.ts` fills their orders from the next day's daily bars (open vs limit, stop before target within a
@@ -21,7 +21,7 @@ estimated tax.
 
 ## Consequences
 
-- The paper period answers both "does it make money" and "does the AI add anything".
+- The paper period answers both "does it make money" and "does the LLM add anything".
 - Two exit-rule portfolios (#90) copy the real account's buys and sells instead of making their own
   call, so they cost nothing and differ only in how they exit. `claude_close_stop` checks the stop-loss against the
   close and sells there, after CSCO was stopped out two hours after buying on 13 November. `claude_time_exit` keeps
