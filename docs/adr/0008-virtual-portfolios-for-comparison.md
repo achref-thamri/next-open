@@ -31,3 +31,6 @@ estimated tax.
 - 5 December 2026: the real account now checks its stop-loss on the close too, and sells at the next open
   ([ADR 0015](0015-stop-loss-on-the-close.md)). `claude_time_exit` still keeps the stop at the broker during the
   day, so it shows what the old rule would have done.
+- 13 December 2026: `random` swaps each of the real account's buys for a random stock from the same ranked list, with
+  the same size, stop and target, and sells by the same close-stop and stall rules. It shows whether the model's
+  picks beat chance. Picks are seeded by date and cost no LLM call.

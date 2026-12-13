@@ -141,7 +141,8 @@ The broker is the truth for positions and cash. The database records what Next O
 ## Strategy comparison
 
 The virtual portfolios start with the same money and see the same data as the real account. The README has the
-list. In code they are `claude_patient`, `momentum`, `claude_close_stop`, `claude_time_exit` and the VT benchmark.
+list. In code they are `claude_patient`, `momentum`, `claude_close_stop`, `claude_time_exit`, `random` and the VT
+benchmark.
 A portfolio added later is reported from its own first day.
 
 `core/simulation.ts` fills their orders from the next day's bars: a limit against the open, the stop before the
