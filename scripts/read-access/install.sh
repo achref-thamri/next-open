@@ -29,7 +29,7 @@ fi
 
 ssh hetzner "bash -s -- '$(cat "$key.pub")'" <"$here/server-setup.sh"
 
-# Checked hourly while the Mac is on; pull-backup.sh copies once a week.
+# Sundays 12:30, or at the next wake if the Mac is asleep then.
 label=local.next-open.pull-backup
 plist="$HOME/Library/LaunchAgents/$label.plist"
 mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Backups/next-open"
@@ -40,8 +40,7 @@ cat >"$plist" <<PLIST
 <dict>
     <key>Label</key><string>$label</string>
     <key>ProgramArguments</key><array><string>/bin/bash</string><string>$here/pull-backup.sh</string></array>
-    <key>StartInterval</key><integer>3600</integer>
-    <key>RunAtLoad</key><true/>
+    <key>StartCalendarInterval</key><dict><key>Weekday</key><integer>0</integer><key>Hour</key><integer>12</integer><key>Minute</key><integer>30</integer></dict>
     <key>StandardOutPath</key><string>$HOME/Backups/next-open/pull.log</string>
     <key>StandardErrorPath</key><string>$HOME/Backups/next-open/pull.log</string>
 </dict>
