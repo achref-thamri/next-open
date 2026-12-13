@@ -43,6 +43,26 @@ describe("migrate", () => {
         ]);
     });
 
+    it("deletes the removed virtual portfolios and keeps the others", () => {
+        const db = openDatabase(":memory:");
+        migrate(db, MIGRATIONS.slice(0, 4));
+        for (const strategy of ["claude_patient", "claude_close_stop", "claude_time_exit", "momentum"]) {
+            db.prepare(
+                "INSERT INTO shadow_portfolios (strategy, cash, positions, start_date, start_value) VALUES (?, 0, '[]', '2026-11-12', 0)",
+            ).run(strategy);
+            db.prepare("INSERT INTO shadow_snapshots (strategy, date, equity) VALUES (?, '2026-11-12', 0)").run(
+                strategy,
+            );
+        }
+
+        migrate(db);
+
+        const left = (table: string) =>
+            (db.prepare(`SELECT strategy FROM ${table}`).all() as { strategy: string }[]).map((row) => row.strategy);
+        expect(left("shadow_portfolios")).toEqual(["momentum"]);
+        expect(left("shadow_snapshots")).toEqual(["momentum"]);
+    });
+
     it("is a no-op when already up to date", () => {
         const db = openDatabase(":memory:");
         migrate(db);
