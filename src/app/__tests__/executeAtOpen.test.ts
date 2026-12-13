@@ -4,7 +4,7 @@ import { cents } from "../../core/money.js";
 import { toTicker, type Proposal } from "../../core/types.js";
 import { PermanentError, TransientError } from "../../lib/errors.js";
 import { executeAtOpen } from "../executeAtOpen.js";
-import { harness, NEXT, type Harness } from "./harness.js";
+import { harness, NEXT, storedOrder, type Harness } from "./harness.js";
 
 /** Tuesday 2026-11-03, 09:30 New York. */
 const OPEN = "2026-11-03T14:30:00Z";
@@ -103,7 +103,7 @@ describe("executeAtOpen", () => {
             ["stop_loss", 8_400],
         ]);
         expect(await statuses()).toEqual([["p1", "executed", 10]]);
-        expect((await h.repos.orders.getByClientOrderId("no-p1"))?.proposalId).toBe("p1");
+        expect((await storedOrder(h, "no-p1"))?.proposalId).toBe("p1");
         expect(h.notifier.texts()[0]).toContain("🟢 buy 10 AAA at ≤ $101.00");
     });
 
@@ -127,7 +127,7 @@ describe("executeAtOpen", () => {
             ["no-p2-2", 10_100, "open"],
             ["no-old-sl", 9_000, "open"],
         ]);
-        expect(await h.repos.orders.getByClientOrderId("no-p2-2")).toMatchObject({
+        expect(await storedOrder(h, "no-p2-2")).toMatchObject({
             role: "exit",
             qty: 5,
             limitPrice: 10_100,

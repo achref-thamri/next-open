@@ -1,5 +1,5 @@
 import * as zod from "zod";
-import { isTicker, tradingDateOf, type SecurityKind, type Ticker } from "../../core/types.js";
+import { tradingDateOf, type SecurityKind, type Ticker } from "../../core/types.js";
 import { HttpError, PermanentError, RateLimitError } from "../../lib/errors.js";
 import { requestJson, type Fetch } from "../../lib/http.js";
 import type { Logger } from "../../lib/logger.js";
@@ -151,9 +151,4 @@ function withoutDate({ fetchedAt: _, ...profile }: CachedProfile): CompanyProfil
 /** FMP writes share classes with a dash ("BRK-B"), Alpaca with a dot ("BRK.B"). */
 export function toFmpSymbol(ticker: Ticker): string {
     return ticker.replace(".", "-");
-}
-
-export function fromFmpSymbol(symbol: string): Ticker | undefined {
-    const ticker = symbol.replace("-", ".");
-    return isTicker(ticker) ? ticker : undefined;
 }

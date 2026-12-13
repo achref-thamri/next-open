@@ -3,7 +3,7 @@ import { cents } from "../../core/money.js";
 import { toTicker, type OrderIntent } from "../../core/types.js";
 import { toOrderRecord } from "../executeAtOpen.js";
 import { recordEndOfDay, sendWeeklyReport } from "../recordEndOfDay.js";
-import { harness, NEXT, seedStock, type Harness } from "./harness.js";
+import { harness, NEXT, seedStock, storedOrder, type Harness } from "./harness.js";
 
 /** Tuesday 2026-11-03, 16:20 New York. */
 const AFTER_CLOSE = "2026-11-03T21:20:00Z";
@@ -85,7 +85,7 @@ describe("recordEndOfDay", () => {
         await recordEndOfDay(h);
 
         expect((await h.broker.getOrderByClientId("no-p1"))?.status).toBe("canceled");
-        expect((await h.repos.orders.getByClientOrderId("no-p1"))?.status).toBe("canceled");
+        expect((await storedOrder(h, "no-p1"))?.status).toBe("canceled");
         expect(h.notifier.texts()[0]).toContain("Not filled: buy 10 AAA (limit $100.00 not reached), cancelled");
     });
 
@@ -101,7 +101,7 @@ describe("recordEndOfDay", () => {
         expect(text).toContain("buy 10 AAA at $100.00");
         expect(text).toContain("🛡️ stop-loss 10 AAA at $90.00");
         expect(text).not.toContain("Not filled");
-        expect((await h.repos.orders.getByClientOrderId("no-p1"))?.status).toBe("filled");
+        expect((await storedOrder(h, "no-p1"))?.status).toBe("filled");
     });
 
     it("keeps the legs of a filled entry open overnight", async () => {
@@ -157,7 +157,7 @@ describe("recordEndOfDay", () => {
             const text = h.notifier.texts()[0] ?? "";
             expect(text).toContain("sell 10 AAA at $101.00");
             expect(text).not.toContain("take-profit");
-            expect((await h.repos.orders.getByClientOrderId("no-p1"))?.status).toBe("filled");
+            expect((await storedOrder(h, "no-p1"))?.status).toBe("filled");
         });
 
         it("leaves a partly filled one working", async () => {
