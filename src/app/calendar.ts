@@ -8,6 +8,12 @@ export function addDays(date: TradingDate, days: number): TradingDate {
     return toTradingDate(d.toISOString().slice(0, 10));
 }
 
+/** The Sunday that starts the week of `date`; it identifies the weekly list. */
+export function weekOf(date: TradingDate): TradingDate {
+    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+    return addDays(date, -day);
+}
+
 export interface TradingDays {
     /** The market day for `date`, or undefined when the market is closed that day. */
     today: MarketDay | undefined;

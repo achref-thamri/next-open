@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { newYorkInstant, toTradingDate } from "../../core/types.js";
-import { addDays } from "../calendar.js";
+import { addDays, weekOf } from "../calendar.js";
 
 describe("addDays", () => {
     it("crosses month and year ends", () => {
@@ -18,5 +18,13 @@ describe("newYorkInstant", () => {
     it("handles the day the clocks change", () => {
         expect(newYorkInstant(toTradingDate("2026-03-09"), "16:30").toISOString()).toBe("2026-03-09T20:30:00.000Z");
         expect(newYorkInstant(toTradingDate("2026-03-06"), "16:30").toISOString()).toBe("2026-03-06T21:30:00.000Z");
+    });
+});
+
+describe("weekOf", () => {
+    it("returns the Sunday starting the week", () => {
+        expect(weekOf(toTradingDate("2026-11-01"))).toBe("2026-11-01");
+        expect(weekOf(toTradingDate("2026-11-07"))).toBe("2026-11-01");
+        expect(weekOf(toTradingDate("2026-11-08"))).toBe("2026-11-08");
     });
 });
