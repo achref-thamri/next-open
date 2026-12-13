@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isTicker, isWholeShares, toTicker, toTradingDate, tradingDateOf } from "../types.js";
+import { isTicker, toTicker, toTradingDate, tradingDateOf } from "../types.js";
 
 describe("toTicker", () => {
     it.each([
@@ -47,14 +47,5 @@ describe("tradingDateOf", () => {
         expect(tradingDateOf(new Date("2026-11-01T04:00:00Z"))).toBe("2026-11-01");
         expect(tradingDateOf(new Date("2026-12-01T04:30:00Z"))).toBe("2026-11-30");
         expect(tradingDateOf(new Date("2026-12-01T05:00:00Z"))).toBe("2026-12-01");
-    });
-});
-
-describe("isWholeShares", () => {
-    it("accepts positive integers only", () => {
-        expect(isWholeShares(1)).toBe(true);
-        expect(isWholeShares(0)).toBe(false);
-        expect(isWholeShares(-1)).toBe(false);
-        expect(isWholeShares(1.5)).toBe(false);
     });
 });

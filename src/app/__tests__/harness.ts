@@ -16,6 +16,7 @@ import { riskSchema, taxSchema, universeSchema } from "../../config/schema.js";
 import { cents } from "../../core/money.js";
 import { toTicker, toTradingDate, type DailyBar, type Ticker, type TradingDate } from "../../core/types.js";
 import type { LlmDecisionOutput, RawDecision } from "../../ports/llm.js";
+import type { OrderRecord } from "../../ports/repositories.js";
 import type { AppConfig, AppDeps } from "../deps.js";
 
 /** The app tests use a larger account than the defaults: up to 15 positions of 10% each. */
@@ -141,6 +142,11 @@ export async function seedLiquidList(h: Harness, symbols: string[]): Promise<voi
         tickers: symbols.map(toTicker),
         complete: true,
     });
+}
+
+/** The stored order with this client order id. */
+export async function storedOrder(h: Pick<Harness, "repos">, clientOrderId: string): Promise<OrderRecord | undefined> {
+    return (await h.repos.orders.list({})).find((order) => order.clientOrderId === clientOrderId);
 }
 
 export function decision(ticker: string, overrides: Partial<RawDecision> = {}): RawDecision {

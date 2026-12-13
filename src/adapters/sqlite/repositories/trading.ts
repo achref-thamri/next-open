@@ -201,14 +201,6 @@ export class SqliteOrdersRepository implements OrdersRepository {
         });
     }
 
-    getByClientOrderId(clientOrderId: string): Promise<OrderRecord | undefined> {
-        return promised(() => {
-            const row = this.db.prepare("SELECT * FROM orders WHERE client_order_id = ?").get(clientOrderId) as
-                OrderRow | undefined;
-            return row && toOrder(row);
-        });
-    }
-
     list(filter: { tradeDate?: TradingDate; statuses?: readonly OrderStatus[] }): Promise<OrderRecord[]> {
         return promised(() => {
             const where: string[] = [];

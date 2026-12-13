@@ -66,20 +66,21 @@ export class SqliteRunsRepository implements RunsRepository {
         });
     }
 
-    lastUnexplainedFailure(): Promise<RunRecord | undefined> {
+    unexplainedFailures(): Promise<RunRecord[]> {
         return promised(() => {
-            const row = this.db
-                .prepare(
-                    "SELECT * FROM runs WHERE status = 'failed' AND explained = 0 ORDER BY started_at DESC LIMIT 1",
-                )
-                .get() as Row | undefined;
-            return row && toRecord(row);
+            const rows = this.db
+                .prepare("SELECT * FROM runs WHERE status = 'failed' AND explained = 0 ORDER BY started_at DESC")
+                .all() as Row[];
+            return rows.map(toRecord);
         });
     }
 
-    markExplained(id: string): Promise<void> {
+    markExplained(id: string): Promise<boolean> {
         return promised(() => {
-            this.db.prepare("UPDATE runs SET explained = 1 WHERE id = ?").run(id);
+            const { changes } = this.db
+                .prepare("UPDATE runs SET explained = 1 WHERE id = ? AND status = 'failed' AND explained = 0")
+                .run(id);
+            return changes > 0;
         });
     }
 }

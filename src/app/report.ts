@@ -28,10 +28,10 @@ export async function performance(
     positions: readonly Position[],
 ): Promise<Performance> {
     const { repos, clock, config } = deps;
-    const [snapshots, fills, failure] = await Promise.all([
+    const [snapshots, fills, [failure]] = await Promise.all([
         repos.equity.list(),
         repos.fills.list(),
-        repos.runs.lastUnexplainedFailure(),
+        repos.runs.unexplainedFailures(),
     ]);
     const trades = closedTrades(fills);
     const equity = snapshots.map((snapshot) => snapshot.equity);

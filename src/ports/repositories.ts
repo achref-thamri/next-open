@@ -32,7 +32,7 @@ export interface RunRecord {
     finishedAt: Date | undefined;
     status: RunStatus;
     error: string | undefined;
-    /** Set by the owner once a failure is understood; unexplained failures block going live. */
+    /** Set with `explain-run` once a failure is understood; unexplained failures block going live. */
     explained: boolean;
 }
 
@@ -45,8 +45,10 @@ export interface RunsRepository {
     get(id: string): Promise<RunRecord | undefined>;
     /** The most recent run of a type for a trade date. */
     latest(type: RunType, tradeDate: TradingDate): Promise<RunRecord | undefined>;
-    lastUnexplainedFailure(): Promise<RunRecord | undefined>;
-    markExplained(id: string): Promise<void>;
+    /** Failed runs nobody has explained yet, newest first. */
+    unexplainedFailures(): Promise<RunRecord[]>;
+    /** Marks a failed, unexplained run explained; false when there is no such run. */
+    markExplained(id: string): Promise<boolean>;
 }
 
 export interface CandidateRecord {
@@ -119,7 +121,6 @@ export interface OrderRecord {
 export interface OrdersRepository {
     /** Inserts or updates by client order id. */
     upsert(order: OrderRecord): Promise<void>;
-    getByClientOrderId(clientOrderId: string): Promise<OrderRecord | undefined>;
     list(filter: { tradeDate?: TradingDate; statuses?: readonly OrderStatus[] }): Promise<OrderRecord[]>;
 }
 

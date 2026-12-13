@@ -7,7 +7,7 @@ import { FakeClock } from "../../fake/clock.js";
 import { openDatabase } from "../../sqlite/db.js";
 import { migrate } from "../../sqlite/migrate.js";
 import { createSqliteRepositories } from "../../sqlite/repositories/index.js";
-import { FmpFundamentals, fromFmpSymbol, toFmpSymbol } from "../fundamentals.js";
+import { FmpFundamentals, toFmpSymbol } from "../fundamentals.js";
 
 const fixture = (name: string) => readFileSync(new URL(`../__fixtures__/${name}`, import.meta.url), "utf8");
 const AAPL = toTicker("AAPL");
@@ -152,7 +152,5 @@ describe("FmpFundamentals", () => {
 describe("FMP symbols", () => {
     it("converts share classes", () => {
         expect(toFmpSymbol(toTicker("BRK.B"))).toBe("BRK-B");
-        expect(fromFmpSymbol("BRK-B")).toBe("BRK.B");
-        expect(fromFmpSymbol("^GSPC")).toBeUndefined();
     });
 });

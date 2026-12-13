@@ -51,6 +51,16 @@ Things that work differently with real money:
 - Alpaca charges no commission. SEC and FINRA sell fees come off the reported equity once a day, so returns
   include them, but the "Fees" line in `/report` stays at $0.00.
 
+## Explaining a failed run
+
+A failed job counts against the go-live rule "No unexplained bugs" for 30 days. Once the cause is understood and
+fixed, list the open failures on the server and mark the one you fixed:
+
+```sh
+docker compose exec next-open node dist/explainRun.js            # lists unexplained failures with their ids
+docker compose exec next-open node dist/explainRun.js <run id>   # marks that run explained
+```
+
 ## Resetting the paper account
 
 The paper account should hold what the live one will start with, so the go-live rules test the real thing. The
@@ -78,6 +88,7 @@ restarts from the first snapshot after the reset.
 | `npm test` / `npm run test:coverage` | The tests, with a coverage report                                  |
 | `npm run dry-run`                    | One evening analysis on live data with an in-memory broker         |
 | `npm run reset-paper`                | Clears the paper trading history after a paper account reset       |
+| `npm run explain-run`                | Lists unexplained failed runs, or marks one explained              |
 | `npm run dev`                        | The scheduler and Telegram, restarting on changes                  |
 | `npm run build && npm start`         | Production build and start                                         |
 | `npm run screenshots`                | Redraws the README images from demo data (needs Google Chrome)     |

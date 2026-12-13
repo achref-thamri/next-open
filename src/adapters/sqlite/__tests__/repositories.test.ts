@@ -70,14 +70,31 @@ describe("runs", () => {
         expect(await repos.runs.latest("end_of_day", day)).toBeUndefined();
     });
 
-    it("tracks unexplained failures", async () => {
+    it("lists unexplained failures newest first and marks one explained only once", async () => {
         await repos.runs.finish("run-1", { status: "failed", finishedAt: at("2026-11-02T21:31:00Z"), error: "boom" });
+        await repos.runs.start({
+            id: "run-3",
+            type: "end_of_day",
+            tradeDate: day,
+            startedAt: at("2026-11-03T21:20:00Z"),
+        });
+        await repos.runs.finish("run-3", { status: "failed", finishedAt: at("2026-11-03T21:21:00Z"), error: "later" });
+        await repos.runs.start({
+            id: "run-4",
+            type: "end_of_day",
+            tradeDate: day,
+            startedAt: at("2026-11-04T21:20:00Z"),
+        });
+        await repos.runs.finish("run-4", { status: "succeeded", finishedAt: at("2026-11-04T21:21:00Z") });
 
-        expect((await repos.runs.lastUnexplainedFailure())?.error).toBe("boom");
+        expect((await repos.runs.unexplainedFailures()).map((run) => run.error)).toEqual(["later", "boom"]);
 
-        await repos.runs.markExplained("run-1");
+        expect(await repos.runs.markExplained("run-1")).toBe(true);
+        expect(await repos.runs.markExplained("run-1")).toBe(false);
+        expect(await repos.runs.markExplained("run-4")).toBe(false);
+        expect(await repos.runs.markExplained("nope")).toBe(false);
 
-        expect(await repos.runs.lastUnexplainedFailure()).toBeUndefined();
+        expect((await repos.runs.unexplainedFailures()).map((run) => run.id)).toEqual(["run-3"]);
         expect((await repos.runs.get("run-1"))?.explained).toBe(true);
     });
 
@@ -240,7 +257,7 @@ describe("orders", () => {
         };
         await repos.orders.upsert(filled);
 
-        expect(await repos.orders.getByClientOrderId("no-p-1")).toEqual(filled);
+        expect(await repos.orders.list({})).toEqual([filled]);
         expect(await repos.orders.list({ statuses: ["open"] })).toEqual([]);
         expect(await repos.orders.list({ tradeDate: order.tradeDate })).toHaveLength(1);
     });

@@ -71,11 +71,6 @@ export function newYorkInstant(date: TradingDate, time: string): Date {
     return new Date(naive.getTime() - offsetMs);
 }
 
-/** Whole shares, always positive (no shorting). */
-export function isWholeShares(qty: number): boolean {
-    return Number.isSafeInteger(qty) && qty > 0;
-}
-
 export type Side = "buy" | "sell";
 
 export interface Account {
