@@ -8,18 +8,12 @@ import {
     type SecurityFacts,
 } from "../core/universe/filters.js";
 import type { CachedProfile } from "../ports/repositories.js";
-import { addDays } from "./calendar.js";
+import { addDays, weekOf } from "./calendar.js";
 import type { AppDeps } from "./deps.js";
 import { runJob, skip, type JobResult } from "./runJob.js";
 
 const HISTORY_DAYS = 45;
 const PROFILE_MAX_AGE_MS = 30 * 86_400_000;
-
-/** The Sunday that starts the week of `date`; it identifies the weekly list. */
-export function weekOf(date: TradingDate): TradingDate {
-    const day = new Date(`${date}T00:00:00Z`).getUTCDay();
-    return addDays(date, -day);
-}
 
 /**
  * The weekly liquid list (ADR 0004): filter by price and volume first, then by company profile. Missing profiles

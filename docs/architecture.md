@@ -22,8 +22,9 @@ flowchart LR
 | Use cases   | `src/app`                       | One file per job or command. Orchestrate core logic through ports; receive all dependencies as one `AppDeps` object.                                                    |
 | Composition | `src/compose.ts`, `src/main.ts` | Read config, build adapters, inject them, start the scheduler and Telegram.                                                                                             |
 
-Imports only point inward: `core` imports nothing else, and `app` never imports an adapter. Another broker or
-database is a new adapter plus one line in `compose.ts`.
+Imports only point inward: `core` imports nothing but config types, `ports` nothing but `core`, and `app` never
+imports an adapter. ESLint enforces this outside tests. Another broker or database is a new adapter plus one line in
+`compose.ts`.
 
 ## Code layout
 

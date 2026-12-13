@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { FakeFundamentals } from "../../adapters/fake/index.js";
 import { toTicker, toTradingDate } from "../../core/types.js";
-import { buildLiquidList, weekOf } from "../buildLiquidList.js";
+import { buildLiquidList } from "../buildLiquidList.js";
 import { harness, seedStock, type Harness } from "./harness.js";
 
 /** Sunday 2026-11-01, 08:00 New York. */
@@ -84,13 +84,5 @@ describe("buildLiquidList", () => {
             status: "skipped",
             message: "the list for the week of 2026-11-01 is complete",
         });
-    });
-});
-
-describe("weekOf", () => {
-    it("returns the Sunday starting the week", () => {
-        expect(weekOf(toTradingDate("2026-11-01"))).toBe("2026-11-01");
-        expect(weekOf(toTradingDate("2026-11-07"))).toBe("2026-11-01");
-        expect(weekOf(toTradingDate("2026-11-08"))).toBe("2026-11-08");
     });
 });
