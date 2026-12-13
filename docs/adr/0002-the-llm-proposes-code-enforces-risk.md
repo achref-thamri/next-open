@@ -24,5 +24,5 @@ limits, and news headlines in the prompt are untrusted text that could try to st
 
 ## Updates
 
-- 2026-11-16: the daily loss stop now blocks buys only. Sells still go through, during the halt and on later days
+- Since #94 the daily loss stop blocks buys only. Sells still go through, during the halt and on later days
   until `/resume`, because a sell can only lower the money at risk. A manual `/stop` still blocks every order.
