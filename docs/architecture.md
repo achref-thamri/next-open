@@ -14,13 +14,13 @@ flowchart LR
     M --> AD
 ```
 
-| Layer       | Folder                          | Rules                                                                                                                                                                   |
-| ----------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Core        | `src/core`                      | Pure functions and types. No I/O, no system clock, no network. Risk checks, sizing, universe filters, metrics, Danish tax, portfolio simulation, the momentum strategy. |
-| Ports       | `src/ports`                     | Interfaces for everything outside the process: broker, market data, news, fundamentals, LLM, notifier, clock, repositories.                                             |
-| Adapters    | `src/adapters`                  | One folder per vendor (Alpaca, FMP, Finnhub, Anthropic, Telegram, SQLite). The only code that knows a vendor's API. `fake/` holds in-memory versions of every port.     |
-| Use cases   | `src/app`                       | One file per job or command. Orchestrate core logic through ports; receive all dependencies as one `AppDeps` object.                                                    |
-| Composition | `src/compose.ts`, `src/main.ts` | Read config, build adapters, inject them, start the scheduler and Telegram.                                                                                             |
+| Layer       | Folder                          | Rules                                                                                                                                                                                       |
+| ----------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Core        | `src/core`                      | Pure functions and types. No I/O, no system clock, no network. Risk checks, sizing, universe filters, metrics, Danish tax, portfolio simulation, the momentum and opening-range strategies. |
+| Ports       | `src/ports`                     | Interfaces for everything outside the process: broker, market data, news, fundamentals, LLM, notifier, clock, repositories.                                                                 |
+| Adapters    | `src/adapters`                  | One folder per vendor (Alpaca, FMP, Finnhub, Anthropic, Telegram, SQLite). The only code that knows a vendor's API. `fake/` holds in-memory versions of every port.                         |
+| Use cases   | `src/app`                       | One file per job or command. Orchestrate core logic through ports; receive all dependencies as one `AppDeps` object.                                                                        |
+| Composition | `src/compose.ts`, `src/main.ts` | Read config, build adapters, inject them, start the scheduler and Telegram.                                                                                                                 |
 
 Imports only point inward: `core` imports nothing but config types, `ports` nothing but `core`, and `app` never
 imports an adapter. ESLint enforces this outside tests. Another broker or database is a new adapter plus one line in
@@ -31,9 +31,10 @@ imports an adapter. ESLint enforces this outside tests. Another broker or databa
 ```
 src/
   main.ts, compose.ts   composition root: config → adapters → use cases → scheduler + Telegram
+  backtest.ts           backtest command; bars cached in data/backtest-cache.db
   config/               zod schema for env and limits; fails fast on bad config
-  core/                 pure domain: risk/, universe/, strategies/, sizing, metrics, tax, simulation
-  ports/                broker, marketData, news, fundamentals, llm, notifier, clock, repositories
+  core/                 pure domain: risk/, universe/, strategies/, sizing, metrics, tax, simulation, backtestSummary
+  ports/                broker, marketData, backtestData, news, fundamentals, llm, notifier, clock, repositories
   adapters/             alpaca/, fmp/, finnhub/, anthropic/, telegram/, sqlite/ (+ migrations), fake/
   app/                  one use case per file
   scheduler/            job timing, catch-up windows, missed-job alerts

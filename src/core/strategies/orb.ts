@@ -70,7 +70,7 @@ export function selectStocksInPlay(rows: readonly OpeningRow[]): Ticker[] {
         .map((row) => row.ticker);
 }
 
-export type OrbExit = "stop" | "close";
+type OrbExit = "stop" | "close";
 
 export interface OrbTrade {
     ticker: Ticker;

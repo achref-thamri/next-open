@@ -13,6 +13,7 @@
         "dry-run": "tsx --env-file-if-exists=.env src/dryRun.ts",
         "reset-paper": "tsx --env-file-if-exists=.env src/resetPaper.ts",
         "explain-run": "tsx --env-file-if-exists=.env src/explainRun.ts",
+        "backtest": "tsx --env-file-if-exists=.env src/backtest.ts",
         "test": "vitest run",
         "test:watch": "vitest",
         "lint": "eslint . --max-warnings=0",
