@@ -205,6 +205,16 @@ describe("AlpacaMarketData history", () => {
         expect(urls.map((url) => url.searchParams.get("adjustment"))).toEqual(["raw", "raw"]);
     });
 
+    it("drops bars with prices too large to hold in cents", async () => {
+        const huge = { t: "2026-10-20T04:00:00Z", o: 2.6e18, h: 2.6e18, l: 2.6e18, c: 2.6e18, v: 1 };
+        const fine = { t: "2026-10-21T04:00:00Z", o: 1, h: 1, l: 1, c: 1, v: 1 };
+        const { marketData } = setup(() => ({ bars: { AAPL: [huge, fine] }, next_page_token: null }));
+
+        const bars = await marketData.getDailyBars([toTicker("AAPL")], from, to, "split");
+
+        expect(bars.get(toTicker("AAPL"))?.map((bar) => bar.date)).toEqual(["2026-10-21"]);
+    });
+
     it("batches intraday symbols 1,000 per request", async () => {
         const { marketData, urls } = setup(() => ({ bars: {}, next_page_token: null }));
         const tickers = Array.from({ length: 1500 }, (_, i) => toTicker(`T${i}`));

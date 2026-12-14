@@ -21,3 +21,5 @@ Short records of decisions that shape the code: the context, what was decided, a
 | [0015](0015-stop-loss-on-the-close.md)              | The stop-loss is checked on the close                      |
 | [0016](0016-sells-move-the-take-profit.md)          | Sells move the bracket's take-profit                       |
 | [0017](0017-where-the-profit-comes-from.md)         | Where the backtest's profit comes from                     |
+| [0018](0018-opening-range-breakout-fails.md)        | The opening-range breakout fails its backtest              |
+| [0019](0019-drift-after-a-jump-fails.md)            | Drift after an earnings-style jump fails its backtest      |

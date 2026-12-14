@@ -1,7 +1,7 @@
 import type { DailyBar, IntradayBar, Ticker, TradingDate } from "../core/types.js";
 
-/** "all" adjusts past prices for later splits and dividends; "raw" is what traded that day. */
-export type Adjustment = "all" | "raw";
+/** "all" adjusts past prices for later splits and dividends, "split" for splits only; "raw" is what traded. */
+export type Adjustment = "all" | "split" | "raw";
 
 export interface TradableAsset {
     ticker: Ticker;

@@ -171,7 +171,7 @@ export class AlpacaMarketData implements MarketData {
                 });
                 for (const [symbol, bars] of Object.entries(page.bars ?? {})) {
                     const list = result.get(symbol as Ticker) ?? [];
-                    list.push(...bars);
+                    list.push(...bars.filter(fitsInCents));
                     result.set(symbol as Ticker, list);
                 }
                 pageToken = page.next_page_token ?? undefined;
@@ -182,6 +182,11 @@ export class AlpacaMarketData implements MarketData {
 }
 
 type AlpacaBar = zod.output<typeof barSchema>;
+
+/** Split adjustment scales old prices of serial reverse-splitters past what cents can hold; those bars are dropped. */
+function fitsInCents(bar: AlpacaBar): boolean {
+    return Math.max(bar.o, bar.h, bar.l, bar.c) * 100 < Number.MAX_SAFE_INTEGER;
+}
 
 function toIntradayBar(bar: AlpacaBar): IntradayBar {
     return {

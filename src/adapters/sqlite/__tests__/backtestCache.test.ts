@@ -117,4 +117,16 @@ describe("SqliteBacktestCache", () => {
         source.assets.length = 0;
         expect(await cache.tickers()).toEqual([AAA, BBB]);
     });
+
+    it("keeps raw, split-adjusted and fully adjusted daily bars apart", async () => {
+        const { source, cache } = setup();
+        source.bars.set(AAA, [{ date, open: cents(1), high: cents(2), low: cents(1), close: cents(2), volume: 5 }]);
+
+        await cache.dailyBars([AAA], date, date);
+        await cache.dailyBars([AAA], date, date, "split");
+        await cache.dailyBars([AAA], date, date, "split");
+        await cache.dailyBars([AAA], date, date, "all");
+
+        expect(source.adjustments).toEqual(["raw", "split", "all"]);
+    });
 });

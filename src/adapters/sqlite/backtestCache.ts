@@ -9,13 +9,23 @@ import {
     type TradingDate,
 } from "../../core/types.js";
 import type { BacktestData } from "../../ports/backtestData.js";
-import type { MarketData } from "../../ports/marketData.js";
+import type { Adjustment, MarketData } from "../../ports/marketData.js";
 import type { Db } from "./db.js";
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS fetched (kind TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY (kind, key)) STRICT;
 CREATE TABLE IF NOT EXISTS assets (ticker TEXT PRIMARY KEY) STRICT;
 CREATE TABLE IF NOT EXISTS daily_bars (
+    ticker TEXT NOT NULL, date TEXT NOT NULL,
+    open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, volume REAL NOT NULL,
+    PRIMARY KEY (ticker, date)
+) STRICT;
+CREATE TABLE IF NOT EXISTS split_daily_bars (
+    ticker TEXT NOT NULL, date TEXT NOT NULL,
+    open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, volume REAL NOT NULL,
+    PRIMARY KEY (ticker, date)
+) STRICT;
+CREATE TABLE IF NOT EXISTS all_daily_bars (
     ticker TEXT NOT NULL, date TEXT NOT NULL,
     open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, volume REAL NOT NULL,
     PRIMARY KEY (ticker, date)
@@ -29,6 +39,13 @@ CREATE TABLE IF NOT EXISTS session_bars (
     PRIMARY KEY (date, ticker)
 ) STRICT;
 `;
+
+/** Raw prices are what traded that day; split-adjusted ones keep returns right across splits; "all" adds dividends. */
+const DAILY_TABLES = {
+    raw: { table: "daily_bars", kind: "daily" },
+    split: { table: "split_daily_bars", kind: "daily-split" },
+    all: { table: "all_daily_bars", kind: "daily-all" },
+} as const;
 
 type StoredBar = [time: number, open: number, high: number, low: number, close: number, volume: number];
 
@@ -57,13 +74,19 @@ export class SqliteBacktestCache implements BacktestData {
         return rows.map((row) => toTicker(row.ticker));
     }
 
-    async dailyBars(tickers: readonly Ticker[], from: TradingDate, to: TradingDate): Promise<Map<Ticker, DailyBar[]>> {
+    async dailyBars(
+        tickers: readonly Ticker[],
+        from: TradingDate,
+        to: TradingDate,
+        adjustment: Adjustment = "raw",
+    ): Promise<Map<Ticker, DailyBar[]>> {
+        const { table, kind } = DAILY_TABLES[adjustment];
         const key = (ticker: Ticker) => `${ticker}|${from}|${to}`;
-        const missing = tickers.filter((ticker) => !this.isFetched("daily", key(ticker)));
+        const missing = tickers.filter((ticker) => !this.isFetched(kind, key(ticker)));
         if (missing.length > 0) {
-            const fetched = await this.source.getDailyBars(missing, from, to, "raw");
+            const fetched = await this.source.getDailyBars(missing, from, to, adjustment);
             const insert = this.db.prepare(
-                "INSERT OR REPLACE INTO daily_bars (ticker, date, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                `INSERT OR REPLACE INTO ${table} (ticker, date, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             );
             this.db.transaction(() => {
                 for (const [ticker, bars] of fetched) {
@@ -71,11 +94,11 @@ export class SqliteBacktestCache implements BacktestData {
                         insert.run(ticker, bar.date, bar.open, bar.high, bar.low, bar.close, bar.volume);
                     }
                 }
-                this.markFetched("daily", missing.map(key));
+                this.markFetched(kind, missing.map(key));
             })();
         }
         const select = this.db.prepare(
-            "SELECT date, open, high, low, close, volume FROM daily_bars WHERE ticker = ? AND date >= ? AND date <= ? ORDER BY date",
+            `SELECT date, open, high, low, close, volume FROM ${table} WHERE ticker = ? AND date >= ? AND date <= ? ORDER BY date`,
         );
         const result = new Map<Ticker, DailyBar[]>();
         for (const ticker of tickers) {
