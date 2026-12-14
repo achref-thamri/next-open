@@ -23,3 +23,4 @@ Short records of decisions that shape the code: the context, what was decided, a
 | [0017](0017-where-the-profit-comes-from.md)         | Where the backtest's profit comes from                     |
 | [0018](0018-opening-range-breakout-fails.md)        | The opening-range breakout fails its backtest              |
 | [0019](0019-drift-after-a-jump-fails.md)            | Drift after an earnings-style jump fails its backtest      |
+| [0020](0020-stop-the-strategy-search.md)            | Stop searching for a strategy that beats VT                |
