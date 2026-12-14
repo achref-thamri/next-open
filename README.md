@@ -128,6 +128,8 @@ npm run dev                  # the scheduler and Telegram
 
 It runs on an Alpaca paper account until the go-live rules pass: three months of paper results that beat the
 benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplained failures in the last 30 days.
+No strategy has come close, so the search has stopped and the paper account runs until mid-February 2027
+([ADR 0020](docs/adr/0020-stop-the-strategy-search.md)).
 
 ## What the backtest found
 
@@ -137,6 +139,10 @@ benchmark after fees and tax, a drawdown at most 5 points worse, and no unexplai
   whole system has a lower Sharpe than holding VT ([ADR 0017](docs/adr/0017-where-the-profit-comes-from.md)).
 - Many ideas failed out of sample: market-trend filters, trailing stops, pullback entries, other hold times.
 - Whether the LLM beats random picks from its own list can only be measured live, which the Random pick portfolio does.
+  In its first month the LLM's buys trailed the rest of the same day's list by 1.5 to 4.5 points.
+- Two day-trading and event strategies, with pass bars fixed before the run, lost to VT with dividends: the
+  opening-range breakout and drift after a jump ([ADR 0018](docs/adr/0018-opening-range-breakout-fails.md),
+  [0019](docs/adr/0019-drift-after-a-jump-fails.md)). `npm run backtest -- orb|drift` reruns them.
 
 ## Limits
 
