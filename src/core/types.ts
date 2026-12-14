@@ -122,6 +122,16 @@ export interface DailyBar {
     volume: number;
 }
 
+/** One intraday bar; `time` is the bar's start. */
+export interface IntradayBar {
+    time: Date;
+    open: Cents;
+    high: Cents;
+    low: Cents;
+    close: Cents;
+    volume: number;
+}
+
 export type DecisionAction = "buy" | "sell" | "hold";
 
 /** One validated LLM decision. */

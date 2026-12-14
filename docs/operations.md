@@ -89,6 +89,7 @@ restarts from the first snapshot after the reset.
 | `npm run dry-run`                    | One evening analysis on live data with an in-memory broker         |
 | `npm run reset-paper`                | Clears the paper trading history after a paper account reset       |
 | `npm run explain-run`                | Lists unexplained failed runs, or marks one explained              |
+| `npm run backtest -- orb`            | Backtests the opening-range breakout against VT, PASS or FAIL      |
 | `npm run dev`                        | The scheduler and Telegram, restarting on changes                  |
 | `npm run build && npm start`         | Production build and start                                         |
 | `npm run screenshots`                | Redraws the README images from demo data (needs Google Chrome)     |
@@ -102,6 +103,19 @@ the latest trading day that has closed.
 The first run builds the liquid list in a separate cache database, `data/dry-run-cache.db`. Within FMP's free quota
 that takes a few days, so rerun it daily until the list is complete. `--quick` skips the list and uses 30 large US
 stocks instead, for a same-day check. The cost of the LLM call is printed at the end.
+
+## Backtest
+
+`npm run backtest -- orb` replays the 5-minute opening-range breakout on stocks in play from 2016 on Alpaca SIP
+bars and compares it with VT in 2016-2020 and 2021-2026. The pass bar is in `src/core/strategies/orb.ts`. Add
+`--feed iex` to pick stocks by IEX volume, as a free live account would, and `--from`/`--to` for a shorter run.
+
+It uses raw prices, as they traded that day, so the $5 and volume floors see what a trader saw then; a stock's
+ATR is off for 14 days after a split. Runs stop at yesterday. Funds and names like "...Trust" are left out, and
+Alpaca's list of delisted stocks may miss some from before 2018, so survivor bias is smaller but not gone.
+
+Bars are cached in `data/backtest-cache.db`, so only the first run downloads (about an hour for the full range).
+Delete the file to start over.
 
 ## Deployment
 

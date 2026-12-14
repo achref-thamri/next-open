@@ -114,6 +114,113 @@ describe("AlpacaMarketData", () => {
     });
 });
 
+describe("AlpacaMarketData history", () => {
+    it("lists delisted stocks too, without funds, ARCA listings or odd symbols", async () => {
+        const { marketData, urls } = setup(() => [
+            { symbol: "OLDCO", name: "Old Co Inc", exchange: "OTC", status: "inactive", tradable: false },
+            {
+                symbol: "VT",
+                name: "Vanguard Total World Stock ETF",
+                exchange: "ARCA",
+                status: "active",
+                tradable: true,
+            },
+            { symbol: "ARCX", name: "Arca Listed Inc", exchange: "ARCA", status: "active", tradable: true },
+            {
+                symbol: "0029900E0",
+                name: "Contingent value right",
+                exchange: "NASDAQ",
+                status: "inactive",
+                tradable: false,
+            },
+            {
+                symbol: "SPAC",
+                name: "Blank Check Acquisition Corp",
+                exchange: "NASDAQ",
+                status: "active",
+                tradable: true,
+            },
+            { symbol: "AAPL", name: "Apple Inc. Common Stock", exchange: "NASDAQ", status: "active", tradable: true },
+        ]);
+
+        expect((await marketData.listHistoricalAssets()).map((asset) => asset.ticker)).toEqual(["OLDCO", "AAPL"]);
+        expect(urls[0]?.searchParams.get("status")).toBe("all");
+    });
+
+    it("pages intraday bars, passing feed and timeframe", async () => {
+        const bar = (t: string, c: number) => ({ t, o: c, h: c, l: c, c, v: 10 });
+        const { marketData, urls } = setup((url) =>
+            url.searchParams.get("page_token")
+                ? { bars: { AAPL: [bar("2026-10-20T13:30:00Z", 2)] }, next_page_token: null }
+                : { bars: { AAPL: [bar("2026-10-20T13:31:00Z", 3)] }, next_page_token: "next" },
+        );
+
+        const bars = await marketData.getIntradayBars(
+            [toTicker("AAPL")],
+            new Date("2026-10-20T13:30:00Z"),
+            new Date("2026-10-20T13:35:00Z"),
+            "1Min",
+            "iex",
+        );
+
+        expect(bars.get(toTicker("AAPL"))?.map((item) => [item.time.toISOString(), item.close])).toEqual([
+            ["2026-10-20T13:30:00.000Z", 200],
+            ["2026-10-20T13:31:00.000Z", 300],
+        ]);
+        expect(urls[0]?.searchParams.get("feed")).toBe("iex");
+        expect(urls[0]?.searchParams.get("timeframe")).toBe("1Min");
+    });
+
+    it("leaves out a bar that starts at the end time", async () => {
+        const bar = (t: string) => ({ t, o: 1, h: 1, l: 1, c: 1, v: 10 });
+        const { marketData } = setup(() => ({
+            bars: { AAPL: [bar("2026-10-20T13:30:00Z"), bar("2026-10-20T13:35:00Z")] },
+            next_page_token: null,
+        }));
+
+        const bars = await marketData.getIntradayBars(
+            [toTicker("AAPL")],
+            new Date("2026-10-20T13:30:00Z"),
+            new Date("2026-10-20T13:35:00Z"),
+            "5Min",
+            "sip",
+        );
+
+        expect(bars.get(toTicker("AAPL"))).toHaveLength(1);
+    });
+
+    it("passes a raw adjustment through", async () => {
+        const { marketData, urls } = setup(() => ({ bars: {}, next_page_token: null }));
+
+        await marketData.getDailyBars([toTicker("AAPL")], from, to, "raw");
+        await marketData.getIntradayBars(
+            [toTicker("AAPL")],
+            new Date("2026-10-20T13:30:00Z"),
+            new Date("2026-10-20T13:35:00Z"),
+            "5Min",
+            "sip",
+            "raw",
+        );
+
+        expect(urls.map((url) => url.searchParams.get("adjustment"))).toEqual(["raw", "raw"]);
+    });
+
+    it("batches intraday symbols 1,000 per request", async () => {
+        const { marketData, urls } = setup(() => ({ bars: {}, next_page_token: null }));
+        const tickers = Array.from({ length: 1500 }, (_, i) => toTicker(`T${i}`));
+
+        await marketData.getIntradayBars(
+            tickers,
+            new Date("2026-10-20T13:30:00Z"),
+            new Date("2026-10-20T13:35:00Z"),
+            "5Min",
+            "sip",
+        );
+
+        expect(urls.map((url) => url.searchParams.get("symbols")?.split(",").length)).toEqual([1000, 500]);
+    });
+});
+
 describe("AlpacaNews", () => {
     const since = new Date("2026-10-29T20:00:00Z");
     const until = new Date("2026-10-30T20:00:00Z");

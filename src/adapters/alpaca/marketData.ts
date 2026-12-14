@@ -5,15 +5,23 @@ import {
     newYorkInstant,
     tradingDateOf,
     type DailyBar,
+    type IntradayBar,
     type Ticker,
     type TradingDate,
 } from "../../core/types.js";
-import type { MarketData, TradableAsset } from "../../ports/marketData.js";
+import type { Adjustment, MarketData, TradableAsset } from "../../ports/marketData.js";
 import type { News, NewsItem } from "../../ports/news.js";
 import type { AlpacaClient } from "./client.js";
 
 /** Symbols per bars request; keeps URLs short. */
 const SYMBOLS_PER_REQUEST = 100;
+/** Intraday requests cover one short window, so more symbols fit in a page. */
+const INTRADAY_SYMBOLS_PER_REQUEST = 1000;
+/** Names of funds, notes and other listings that aren't operating companies. */
+const NOT_A_COMPANY =
+    /\b(ETF|ETN|FUND|TRUST|SHARES|ISHARES|SPDR|PROSHARES|DIREXION|INDEX|NOTES?|WARRANTS?|UNITS?|RIGHTS?|PREFERRED|DEPOSITARY RECEIPT|ACQUISITION)\b/i;
+/** Exchanges that list mostly funds; stocks delisted from them are kept. */
+const FUND_EXCHANGES = new Set(["ARCA", "BATS"]);
 /** The free plan refuses SIP data newer than 15 minutes. */
 const SIP_DELAY_MS = 16 * 60_000;
 const NEWS_PAGE_SIZE = 50;
@@ -55,7 +63,7 @@ const newsSchema = zod.object({
     next_page_token: zod.string().nullish(),
 });
 
-/** Assets and daily bars from Alpaca. Bars always use the SIP feed: IEX volume is ~2% of the real figure. */
+/** Assets and bars from Alpaca. Daily bars always use the SIP feed: IEX volume is ~2% of the real figure. */
 export class AlpacaMarketData implements MarketData {
     constructor(
         private readonly client: AlpacaClient,
@@ -71,46 +79,122 @@ export class AlpacaMarketData implements MarketData {
             .map((asset) => ({ ticker: asset.symbol as Ticker, exchange: asset.exchange, name: asset.name }));
     }
 
+    /** Active and delisted US stocks, for backtests that must include companies that no longer trade. */
+    async listHistoricalAssets(): Promise<TradableAsset[]> {
+        const assets = await this.client.trading("/v2/assets", assetsSchema, {
+            query: { status: "all", asset_class: "us_equity" },
+        });
+        return assets
+            .filter(
+                (asset) =>
+                    isTicker(asset.symbol) &&
+                    !NOT_A_COMPANY.test(asset.name) &&
+                    (asset.status !== "active" || !FUND_EXCHANGES.has(asset.exchange)),
+            )
+            .map((asset) => ({ ticker: asset.symbol as Ticker, exchange: asset.exchange, name: asset.name }));
+    }
+
     async getDailyBars(
         tickers: readonly Ticker[],
         from: TradingDate,
         to: TradingDate,
+        adjustment: Adjustment = "all",
     ): Promise<Map<Ticker, DailyBar[]>> {
+        const raw = await this.fetchBars(tickers, newYorkInstant(from, "00:00"), newYorkInstant(to, "23:59"), {
+            timeframe: "1Day",
+            feed: "sip",
+            batch: SYMBOLS_PER_REQUEST,
+            adjustment,
+        });
         const result = new Map<Ticker, DailyBar[]>();
-        const start = newYorkInstant(from, "00:00");
+        for (const [ticker, bars] of raw) {
+            result.set(
+                ticker,
+                bars.map(toBar).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)),
+            );
+        }
+        return result;
+    }
+
+    async getIntradayBars(
+        tickers: readonly Ticker[],
+        from: Date,
+        to: Date,
+        timeframe: "1Min" | "5Min",
+        feed: "sip" | "iex",
+        adjustment: Adjustment = "all",
+    ): Promise<Map<Ticker, IntradayBar[]>> {
+        const raw = await this.fetchBars(tickers, from, to, {
+            timeframe,
+            feed,
+            batch: INTRADAY_SYMBOLS_PER_REQUEST,
+            adjustment,
+        });
+        const result = new Map<Ticker, IntradayBar[]>();
+        for (const [ticker, bars] of raw) {
+            result.set(
+                ticker,
+                bars
+                    .map(toIntradayBar)
+                    .filter((bar) => bar.time < to)
+                    .sort((a, b) => a.time.getTime() - b.time.getTime()),
+            );
+        }
+        return result;
+    }
+
+    /** Pages through /v2/stocks/bars, never asking SIP for the last 15 minutes. */
+    private async fetchBars(
+        tickers: readonly Ticker[],
+        start: Date,
+        until: Date,
+        options: { timeframe: string; feed: "sip" | "iex"; batch: number; adjustment: Adjustment },
+    ): Promise<Map<Ticker, AlpacaBar[]>> {
+        const result = new Map<Ticker, AlpacaBar[]>();
         const latest = new Date(this.now().getTime() - SIP_DELAY_MS);
-        const endOfDay = newYorkInstant(to, "23:59");
-        const end = endOfDay < latest ? endOfDay : latest;
+        const end = options.feed === "sip" && until > latest ? latest : until;
         if (end <= start) return result;
 
-        for (let i = 0; i < tickers.length; i += SYMBOLS_PER_REQUEST) {
-            const symbols = tickers.slice(i, i + SYMBOLS_PER_REQUEST);
+        for (let i = 0; i < tickers.length; i += options.batch) {
+            const symbols = tickers.slice(i, i + options.batch);
             let pageToken: string | undefined;
             do {
                 const page = await this.client.data("/v2/stocks/bars", barsSchema, {
                     symbols,
-                    timeframe: "1Day",
+                    timeframe: options.timeframe,
                     start: start.toISOString(),
                     end: end.toISOString(),
-                    feed: "sip",
-                    adjustment: "all",
+                    feed: options.feed,
+                    adjustment: options.adjustment,
                     limit: 10_000,
                     page_token: pageToken,
                 });
                 for (const [symbol, bars] of Object.entries(page.bars ?? {})) {
                     const list = result.get(symbol as Ticker) ?? [];
-                    list.push(...bars.map(toBar));
+                    list.push(...bars);
                     result.set(symbol as Ticker, list);
                 }
                 pageToken = page.next_page_token ?? undefined;
             } while (pageToken);
         }
-        for (const bars of result.values()) bars.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
         return result;
     }
 }
 
-function toBar(bar: zod.output<typeof barSchema>): DailyBar {
+type AlpacaBar = zod.output<typeof barSchema>;
+
+function toIntradayBar(bar: AlpacaBar): IntradayBar {
+    return {
+        time: new Date(bar.t),
+        open: dollarsToCents(bar.o),
+        high: dollarsToCents(bar.h),
+        low: dollarsToCents(bar.l),
+        close: dollarsToCents(bar.c),
+        volume: bar.v,
+    };
+}
+
+function toBar(bar: AlpacaBar): DailyBar {
     return {
         date: tradingDateOf(new Date(bar.t)),
         open: dollarsToCents(bar.o),
