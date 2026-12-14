@@ -108,4 +108,13 @@ describe("SqliteBacktestCache", () => {
 
         expect(source.adjustments).toEqual(["raw", "raw", "raw"]);
     });
+
+    it("lists the tickers once and serves them sorted from then on", async () => {
+        const { source, cache } = setup();
+        source.assets.push({ ticker: BBB, exchange: "NYSE", name: "B" }, { ticker: AAA, exchange: "OTC", name: "A" });
+
+        expect(await cache.tickers()).toEqual([AAA, BBB]);
+        source.assets.length = 0;
+        expect(await cache.tickers()).toEqual([AAA, BBB]);
+    });
 });
