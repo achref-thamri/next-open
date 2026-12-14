@@ -4,7 +4,7 @@ import { AlpacaClient } from "./adapters/alpaca/client.js";
 import { AlpacaMarketData } from "./adapters/alpaca/marketData.js";
 import { SqliteBacktestCache } from "./adapters/sqlite/backtestCache.js";
 import { openDatabase } from "./adapters/sqlite/db.js";
-import { runOrbBacktest } from "./app/backtestOrb.js";
+import { lastCompleteDay, runOrbBacktest } from "./app/backtestOrb.js";
 import { formatReport } from "./app/backtestReport.js";
 import { loadConfig } from "./config/index.js";
 import { passesBar, periodStats } from "./core/backtestSummary.js";
@@ -25,7 +25,7 @@ async function main(): Promise<void> {
     const feed = values.feed === "iex" ? "iex" : "sip";
     const periods = feed === "iex" ? ORB_PASS_BAR.periods.slice(1) : ORB_PASS_BAR.periods;
     const from = toTradingDate(values.from ?? periods[0][0]);
-    const to = toTradingDate(values.to ?? new Date().toISOString().slice(0, 10));
+    const to = lastCompleteDay(new Date(), values.to ?? "9999-12-31");
 
     const config = loadConfig();
     const logger = pino({ level: "warn" });

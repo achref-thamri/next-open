@@ -189,6 +189,22 @@ describe("AlpacaMarketData history", () => {
         expect(bars.get(toTicker("AAPL"))).toHaveLength(1);
     });
 
+    it("passes a raw adjustment through", async () => {
+        const { marketData, urls } = setup(() => ({ bars: {}, next_page_token: null }));
+
+        await marketData.getDailyBars([toTicker("AAPL")], from, to, "raw");
+        await marketData.getIntradayBars(
+            [toTicker("AAPL")],
+            new Date("2026-10-20T13:30:00Z"),
+            new Date("2026-10-20T13:35:00Z"),
+            "5Min",
+            "sip",
+            "raw",
+        );
+
+        expect(urls.map((url) => url.searchParams.get("adjustment"))).toEqual(["raw", "raw"]);
+    });
+
     it("batches intraday symbols 1,000 per request", async () => {
         const { marketData, urls } = setup(() => ({ bars: {}, next_page_token: null }));
         const tickers = Array.from({ length: 1500 }, (_, i) => toTicker(`T${i}`));

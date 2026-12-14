@@ -110,6 +110,10 @@ stocks instead, for a same-day check. The cost of the LLM call is printed at the
 bars and compares it with VT in 2016-2020 and 2021-2026. The pass bar is in `src/core/strategies/orb.ts`. Add
 `--feed iex` to pick stocks by IEX volume, as a free live account would, and `--from`/`--to` for a shorter run.
 
+It uses raw prices, as they traded that day, so the $5 and volume floors see what a trader saw then; a stock's
+ATR is off for 14 days after a split. Runs stop at yesterday. Funds and names like "...Trust" are left out, and
+Alpaca's list of delisted stocks may miss some from before 2018, so survivor bias is smaller but not gone.
+
 Bars are cached in `data/backtest-cache.db`, so only the first run downloads (about an hour for the full range).
 Delete the file to start over.
 

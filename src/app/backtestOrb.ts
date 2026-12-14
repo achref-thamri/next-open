@@ -7,7 +7,7 @@ import {
     type OpeningRow,
     type OrbTrade,
 } from "../core/strategies/orb.js";
-import type { IntradayBar, Ticker, TradingDate } from "../core/types.js";
+import { toTradingDate, tradingDateOf, type IntradayBar, type Ticker, type TradingDate } from "../core/types.js";
 import type { BacktestData } from "../ports/backtestData.js";
 import { addDays } from "./calendar.js";
 
@@ -29,6 +29,12 @@ export interface OrbBacktestOptions {
 export interface OrbBacktestResult {
     curve: { date: TradingDate; equity: Cents }[];
     trades: (OrbTrade & { date: TradingDate })[];
+}
+
+/** `wanted`, or yesterday in New York if that is earlier: today's bars are incomplete and would be cached as final. */
+export function lastCompleteDay(now: Date, wanted: string): TradingDate {
+    const yesterday = addDays(tradingDateOf(now), -1);
+    return wanted < yesterday ? toTradingDate(wanted) : yesterday;
 }
 
 /** Each day: the eligible stocks, the 20 in play by opening volume, one simulated trade each. */

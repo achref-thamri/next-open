@@ -9,7 +9,7 @@ import {
     type Ticker,
     type TradingDate,
 } from "../../core/types.js";
-import type { MarketData, TradableAsset } from "../../ports/marketData.js";
+import type { Adjustment, MarketData, TradableAsset } from "../../ports/marketData.js";
 import type { News, NewsItem } from "../../ports/news.js";
 import type { AlpacaClient } from "./client.js";
 
@@ -63,7 +63,7 @@ const newsSchema = zod.object({
     next_page_token: zod.string().nullish(),
 });
 
-/** Assets and daily bars from Alpaca. Bars always use the SIP feed: IEX volume is ~2% of the real figure. */
+/** Assets and bars from Alpaca. Daily bars always use the SIP feed: IEX volume is ~2% of the real figure. */
 export class AlpacaMarketData implements MarketData {
     constructor(
         private readonly client: AlpacaClient,
@@ -98,11 +98,13 @@ export class AlpacaMarketData implements MarketData {
         tickers: readonly Ticker[],
         from: TradingDate,
         to: TradingDate,
+        adjustment: Adjustment = "all",
     ): Promise<Map<Ticker, DailyBar[]>> {
         const raw = await this.fetchBars(tickers, newYorkInstant(from, "00:00"), newYorkInstant(to, "23:59"), {
             timeframe: "1Day",
             feed: "sip",
             batch: SYMBOLS_PER_REQUEST,
+            adjustment,
         });
         const result = new Map<Ticker, DailyBar[]>();
         for (const [ticker, bars] of raw) {
@@ -120,11 +122,13 @@ export class AlpacaMarketData implements MarketData {
         to: Date,
         timeframe: "1Min" | "5Min",
         feed: "sip" | "iex",
+        adjustment: Adjustment = "all",
     ): Promise<Map<Ticker, IntradayBar[]>> {
         const raw = await this.fetchBars(tickers, from, to, {
             timeframe,
             feed,
             batch: INTRADAY_SYMBOLS_PER_REQUEST,
+            adjustment,
         });
         const result = new Map<Ticker, IntradayBar[]>();
         for (const [ticker, bars] of raw) {
@@ -144,7 +148,7 @@ export class AlpacaMarketData implements MarketData {
         tickers: readonly Ticker[],
         start: Date,
         until: Date,
-        options: { timeframe: string; feed: "sip" | "iex"; batch: number },
+        options: { timeframe: string; feed: "sip" | "iex"; batch: number; adjustment: Adjustment },
     ): Promise<Map<Ticker, AlpacaBar[]>> {
         const result = new Map<Ticker, AlpacaBar[]>();
         const latest = new Date(this.now().getTime() - SIP_DELAY_MS);
@@ -161,7 +165,7 @@ export class AlpacaMarketData implements MarketData {
                     start: start.toISOString(),
                     end: end.toISOString(),
                     feed: options.feed,
-                    adjustment: "all",
+                    adjustment: options.adjustment,
                     limit: 10_000,
                     page_token: pageToken,
                 });

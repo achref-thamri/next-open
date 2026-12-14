@@ -1,6 +1,6 @@
 import type { DailyBar, IntradayBar, Ticker, TradingDate } from "../../core/types.js";
 import { HttpError } from "../../lib/errors.js";
-import type { MarketData, TradableAsset } from "../../ports/marketData.js";
+import type { Adjustment, MarketData, TradableAsset } from "../../ports/marketData.js";
 import { FailureInjector } from "./failures.js";
 
 export class FakeMarketData implements MarketData {
@@ -20,6 +20,7 @@ export class FakeMarketData implements MarketData {
         tickers: readonly Ticker[],
         from: TradingDate,
         to: TradingDate,
+        _adjustment?: Adjustment,
     ): Promise<Map<Ticker, DailyBar[]>> {
         await this.failures.check("getDailyBars");
         this.barRequests.push([...tickers]);
@@ -48,7 +49,14 @@ export class FakeMarketData implements MarketData {
         return this.assets.map((asset) => ({ ...asset }));
     }
 
-    async getIntradayBars(tickers: readonly Ticker[], from: Date, to: Date): Promise<Map<Ticker, IntradayBar[]>> {
+    async getIntradayBars(
+        tickers: readonly Ticker[],
+        from: Date,
+        to: Date,
+        _timeframe: "1Min" | "5Min",
+        _feed: "sip" | "iex",
+        _adjustment?: Adjustment,
+    ): Promise<Map<Ticker, IntradayBar[]>> {
         await this.failures.check("getIntradayBars");
         const result = new Map<Ticker, IntradayBar[]>();
         for (const ticker of tickers) {

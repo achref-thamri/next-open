@@ -32,7 +32,10 @@ CREATE TABLE IF NOT EXISTS session_bars (
 
 type StoredBar = [time: number, open: number, high: number, low: number, close: number, volume: number];
 
-/** Alpaca bars kept in their own SQLite file. A ticker without a bar is stored too, so it isn't asked for again. */
+/**
+ * Raw Alpaca bars, unadjusted, kept in their own SQLite file: the prices of that day, and they never change. A
+ * ticker without a bar is stored too, so it isn't asked for again.
+ */
 export class SqliteBacktestCache implements BacktestData {
     constructor(
         private readonly db: Db,
@@ -58,7 +61,7 @@ export class SqliteBacktestCache implements BacktestData {
         const key = (ticker: Ticker) => `${ticker}|${from}|${to}`;
         const missing = tickers.filter((ticker) => !this.isFetched("daily", key(ticker)));
         if (missing.length > 0) {
-            const fetched = await this.source.getDailyBars(missing, from, to);
+            const fetched = await this.source.getDailyBars(missing, from, to, "raw");
             const insert = this.db.prepare(
                 "INSERT OR REPLACE INTO daily_bars (ticker, date, open, high, low, close, volume) VALUES (?, ?, ?, ?, ?, ?, ?)",
             );
@@ -121,6 +124,7 @@ export class SqliteBacktestCache implements BacktestData {
             newYorkInstant(date, "09:35"),
             "5Min",
             feed,
+            "raw",
         );
         const insert = this.db.prepare(
             "INSERT OR REPLACE INTO first_bars (feed, date, ticker, bar) VALUES (?, ?, ?, ?)",
@@ -152,6 +156,7 @@ export class SqliteBacktestCache implements BacktestData {
             newYorkInstant(date, "16:00"),
             "1Min",
             "sip",
+            "raw",
         );
         const insert = this.db.prepare("INSERT OR REPLACE INTO session_bars (date, ticker, bars) VALUES (?, ?, ?)");
         this.db.transaction(() => {

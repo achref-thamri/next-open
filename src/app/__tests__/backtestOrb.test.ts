@@ -10,7 +10,7 @@ import {
     type TradingDate,
 } from "../../core/types.js";
 import type { BacktestData } from "../../ports/backtestData.js";
-import { runOrbBacktest } from "../backtestOrb.js";
+import { lastCompleteDay, runOrbBacktest } from "../backtestOrb.js";
 
 type Ohlc = [number, number, number, number];
 
@@ -131,5 +131,10 @@ describe("runOrbBacktest", () => {
         });
 
         expect(result.trades).toEqual([]);
+    });
+
+    it("never reaches today, whose bars are still coming in", () => {
+        expect(lastCompleteDay(new Date("2026-12-14T15:00:00Z"), "2026-12-31")).toBe("2026-12-13");
+        expect(lastCompleteDay(new Date("2026-12-14T15:00:00Z"), "2026-06-30")).toBe("2026-06-30");
     });
 });

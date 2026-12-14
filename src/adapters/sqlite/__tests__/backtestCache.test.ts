@@ -7,10 +7,17 @@ import { openDatabase } from "../db.js";
 
 class CountingMarketData extends FakeMarketData {
     readonly intradayRequests: Ticker[][] = [];
+    readonly adjustments: (string | undefined)[] = [];
 
     override getIntradayBars(...args: Parameters<FakeMarketData["getIntradayBars"]>) {
         this.intradayRequests.push([...args[0]]);
+        this.adjustments.push(args[5]);
         return super.getIntradayBars(...args);
+    }
+
+    override getDailyBars(...args: Parameters<FakeMarketData["getDailyBars"]>) {
+        this.adjustments.push(args[3]);
+        return super.getDailyBars(...args);
     }
 }
 
@@ -89,5 +96,16 @@ describe("SqliteBacktestCache", () => {
 
         expect(again.get(AAA)).toHaveLength(1);
         expect(source.barRequests).toHaveLength(1);
+    });
+
+    it("asks for raw prices, so thresholds see what traded that day", async () => {
+        const { source, cache } = setup();
+        source.bars.set(AAA, []);
+
+        await cache.dailyBars([AAA], date, date);
+        await cache.firstBars(date, [AAA], "sip");
+        await cache.sessionBars(date, [AAA]);
+
+        expect(source.adjustments).toEqual(["raw", "raw", "raw"]);
     });
 });
