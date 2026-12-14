@@ -1,14 +1,12 @@
 import type { PeriodStats } from "../core/backtestSummary.js";
 import { percent } from "../core/format.js";
-import { cents, formatCents } from "../core/money.js";
-import type { OrbTrade } from "../core/strategies/orb.js";
-import type { TradingDate } from "../core/types.js";
+import { cents, formatCents, type Cents } from "../core/money.js";
 
 export interface BacktestReport {
     name: string;
     strategy: readonly PeriodStats[];
     benchmark: readonly PeriodStats[];
-    trades: readonly (OrbTrade & { date: TradingDate })[];
+    trades: readonly { side: "long" | "short"; pnl: Cents }[];
     verdict: { pass: boolean; reasons: readonly string[] };
 }
 

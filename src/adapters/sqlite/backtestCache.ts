@@ -9,7 +9,7 @@ import {
     type TradingDate,
 } from "../../core/types.js";
 import type { BacktestData } from "../../ports/backtestData.js";
-import type { MarketData } from "../../ports/marketData.js";
+import type { Adjustment, MarketData } from "../../ports/marketData.js";
 import type { Db } from "./db.js";
 
 const SCHEMA = `
@@ -25,6 +25,11 @@ CREATE TABLE IF NOT EXISTS split_daily_bars (
     open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, volume REAL NOT NULL,
     PRIMARY KEY (ticker, date)
 ) STRICT;
+CREATE TABLE IF NOT EXISTS all_daily_bars (
+    ticker TEXT NOT NULL, date TEXT NOT NULL,
+    open INTEGER NOT NULL, high INTEGER NOT NULL, low INTEGER NOT NULL, close INTEGER NOT NULL, volume REAL NOT NULL,
+    PRIMARY KEY (ticker, date)
+) STRICT;
 CREATE TABLE IF NOT EXISTS first_bars (
     feed TEXT NOT NULL, date TEXT NOT NULL, ticker TEXT NOT NULL, bar TEXT,
     PRIMARY KEY (feed, date, ticker)
@@ -35,10 +40,11 @@ CREATE TABLE IF NOT EXISTS session_bars (
 ) STRICT;
 `;
 
-/** Raw prices are what traded that day; split-adjusted ones keep returns right across splits. */
+/** Raw prices are what traded that day; split-adjusted ones keep returns right across splits; "all" adds dividends. */
 const DAILY_TABLES = {
     raw: { table: "daily_bars", kind: "daily" },
     split: { table: "split_daily_bars", kind: "daily-split" },
+    all: { table: "all_daily_bars", kind: "daily-all" },
 } as const;
 
 type StoredBar = [time: number, open: number, high: number, low: number, close: number, volume: number];
@@ -72,7 +78,7 @@ export class SqliteBacktestCache implements BacktestData {
         tickers: readonly Ticker[],
         from: TradingDate,
         to: TradingDate,
-        adjustment: "raw" | "split" = "raw",
+        adjustment: Adjustment = "raw",
     ): Promise<Map<Ticker, DailyBar[]>> {
         const { table, kind } = DAILY_TABLES[adjustment];
         const key = (ticker: Ticker) => `${ticker}|${from}|${to}`;
