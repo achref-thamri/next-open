@@ -4,7 +4,13 @@ import type { DailyBar, IntradayBar, Ticker, TradingDate } from "../core/types.j
 export interface BacktestData {
     /** Active and delisted US stocks. */
     tickers(): Promise<Ticker[]>;
-    dailyBars(tickers: readonly Ticker[], from: TradingDate, to: TradingDate): Promise<Map<Ticker, DailyBar[]>>;
+    /** Raw by default; "split" adjusts for splits only, for returns that span one. */
+    dailyBars(
+        tickers: readonly Ticker[],
+        from: TradingDate,
+        to: TradingDate,
+        adjustment?: "raw" | "split",
+    ): Promise<Map<Ticker, DailyBar[]>>;
     /** The 09:30 five-minute bar of each ticker that traded then. */
     firstBars(date: TradingDate, tickers: readonly Ticker[], feed: "sip" | "iex"): Promise<Map<Ticker, IntradayBar>>;
     /** One-minute SIP bars from 09:35 to 16:00. */
