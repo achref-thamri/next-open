@@ -76,6 +76,26 @@ describe("virtual strategies", () => {
         expect(h.llm.prompts).toHaveLength(1);
     });
 
+    it("draws again when the random pick can't be bought", async () => {
+        // $9,000 a share swinging 8% a day: the stop floor is 25%, so one share risks over 2% of $100,000.
+        const pricey = ["CCC", "DDD", "EEE", "FFF", "GGG"];
+        for (const symbol of pricey) {
+            seedStock(h, symbol, { price: 9000, volume: 100_000 });
+            const bars = h.marketData.bars.get(toTicker(symbol)) ?? [];
+            bars.forEach((bar, index) => {
+                const close = cents(index % 2 === 0 ? 900_000 : 828_000);
+                Object.assign(bar, { open: close, high: close, low: close, close });
+            });
+        }
+        await seedLiquidList(h, ["AAA", "BBB", ...pricey]);
+        h.llm.respondWith(() => llmOutput(decision("AAA"), decision("BBB")));
+
+        await runEveningAnalysis(h);
+
+        const orders = await h.repos.shadow.pendingOrders("random", NEXT);
+        expect(orders.map((shadowOrder) => shadowOrder.ticker).sort()).toEqual([AAA, BBB]);
+    });
+
     it("picks the same stocks when the same evening runs again", async () => {
         await runEveningAnalysis(h);
         const again = harness();
