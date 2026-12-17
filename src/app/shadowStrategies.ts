@@ -3,7 +3,7 @@ import { signedPercent } from "../core/format.js";
 import { cents, formatCents, type Cents } from "../core/money.js";
 import { runRiskChecks, simulatePortfolio } from "../core/risk/index.js";
 import { asBrokerState, portfolioValue, simulateDay, type VirtualPortfolio } from "../core/simulation.js";
-import { bracketPrices, oneShareFits } from "../core/sizing.js";
+import { bracketPrices, limitPrice, oneShareFits } from "../core/sizing.js";
 import { momentumDecisions, momentumRules } from "../core/strategies/momentum.js";
 import type { Candidate, DailyBar, Decision, Ticker, TradingDate } from "../core/types.js";
 import { rankCandidates } from "../core/universe/ranking.js";
@@ -70,7 +70,8 @@ export const SHADOW_STRATEGIES: readonly ShadowStrategy[] = [
 
 /**
  * The real account's buys, each swapped for a random stock from the list the LLM chose from, with the same size,
- * stop and target. Stalled positions are sold by the real account's rule. Seeded by date, so a rerun picks the same.
+ * stop and target. A pick whose one share would break the risk-per-trade rule is drawn again, so the portfolio is
+ * not left in cash. Stalled positions are sold by the real account's rule. Seeded by date, so a rerun picks the same.
  */
 function randomDecisions(
     deps: AppDeps,
@@ -89,14 +90,24 @@ function randomDecisions(
             )
             .map((candidate) => ({ ...candidate, isHolding: false })),
         deps.config.universe.maxCandidates,
-    ).map((candidate) => candidate.ticker);
+    );
     const random = seededRandom(ctx.asOf);
     const buys: Decision[] = [];
     for (const live of ctx.liveDecisions) {
         if (live.action !== "buy") continue;
-        const [ticker] = pool.splice(Math.floor(random() * pool.length), 1);
-        if (ticker === undefined) break;
-        buys.push({ ...live, ticker, reasoning: `Random pick in place of ${live.ticker}.` });
+        while (pool.length > 0) {
+            const [candidate] = pool.splice(Math.floor(random() * pool.length), 1);
+            if (candidate === undefined) break;
+            const [buy] = withStopFloors(
+                [{ ...live, ticker: candidate.ticker, reasoning: `Random pick in place of ${live.ticker}.` }],
+                ctx.history,
+            );
+            const price = limitPrice(candidate.close, "buy", limits.maxEntryGapPct);
+            if (buy && oneShareFits(price, state.account.equity, limits.maxRiskPerTradePct / buy.stopLossPct)) {
+                buys.push(buy);
+                break;
+            }
+        }
     }
     const holds = state.positions.map((position) => holdDecision(position.ticker));
     const openDates = new Map(
@@ -105,7 +116,7 @@ function randomDecisions(
     const sells = withTimeStops(holds, state.positions, openDates, ctx.asOf, limits).filter(
         (decision) => decision.action === "sell",
     );
-    return [...sells, ...withStopFloors(buys, ctx.history)];
+    return [...sells, ...buys];
 }
 
 function holdDecision(ticker: Ticker): Decision {

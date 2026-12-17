@@ -24,4 +24,5 @@ estimated tax.
 - Simulated fills from daily bars are approximate; the real account is the reference for execution quality.
 - `random` (#136) swaps each of the real account's buys for a random stock from the same ranked list, with
   the same size, stop and target, and sells by the same close-stop and stall rules. It shows whether the model's
-  picks beat chance. Picks are seeded by date and cost no LLM call.
+  picks beat chance. Picks are seeded by date and cost no LLM call. A pick whose one share would break the
+  risk-per-trade rule is drawn again, so it buys as often as the real account.
