@@ -11,6 +11,7 @@ import { openDatabase, type Db } from "./adapters/sqlite/db.js";
 import { migrate } from "./adapters/sqlite/migrate.js";
 import { createSqliteRepositories } from "./adapters/sqlite/repositories/index.js";
 import { registerHandlers, TelegramNotifier } from "./adapters/telegram/messenger.js";
+import { retrySends } from "./adapters/telegram/retrySends.js";
 import { buildLiquidList } from "./app/buildLiquidList.js";
 import { handleCommand } from "./app/commands.js";
 import type { AppDeps } from "./app/deps.js";
@@ -50,6 +51,7 @@ export function composeApp(
 
     const alpaca = new AlpacaClient({ ...config.alpaca, mode: config.mode, logger });
     const telegram = new TelegramClient(config.telegram.token);
+    telegram.api.config.use(retrySends(logger));
     const deps: AppDeps = {
         config: {
             mode: config.mode,
