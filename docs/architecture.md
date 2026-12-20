@@ -159,7 +159,9 @@ target if both are hit the same day, and gaps. The reports compare all of them a
 - A sell moves the take-profit to the sell price, so the stop-loss stays until the shares are gone
   ([ADR 0016](adr/0016-sells-move-the-take-profit.md)).
 - Telegram polling retries every 5 minutes, with one alert per outage (`lib/keepPolling.ts`).
-- A daily summary that fails to send is only a warning. It isn't resent, since it may have arrived.
+- Telegram messages are sent again after a network failure, a 429 or a 5xx, up to 4 attempts
+  (`adapters/telegram/retrySends.ts`). A blip can make a message arrive twice, but not get lost.
+- A daily summary that still fails after that is only a warning, not a failed job.
 - On shutdown the running job gets up to 100 seconds (`lib/shutdown.ts`). Docker waits 2 minutes.
 - At startup margin and short selling are switched off at the broker. If that can't be checked, it won't start.
 - Live trading needs both `TRADING_MODE=live` and `/golive` in Telegram.
