@@ -91,7 +91,8 @@ export class AnthropicLlm implements Llm {
         };
 
         if (response.stop_reason === "refusal") {
-            const category = response.stop_details?.category ?? "unspecified";
+            const details = response.stop_details;
+            const category = (details?.type === "refusal" ? details.category : null) ?? "unspecified";
             return { ok: false, error: `the model declined (${category})`, call };
         }
         if (response.stop_reason === "max_tokens")
