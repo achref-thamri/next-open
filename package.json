@@ -44,9 +44,9 @@
         "vitest": "5.1.2"
     },
     "dependencies": {
-        "@anthropic-ai/sdk": "1.22.0",
+        "@anthropic-ai/sdk": "1.25.0",
         "better-sqlite3": "13.2.0",
-        "croner": "11.1.0",
+        "croner": "11.2.0",
         "grammy": "1.48.0",
         "pino": "10.4.0",
         "ulid": "3.0.2",
