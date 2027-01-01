@@ -59,9 +59,9 @@ describe("realizedShareTax", () => {
         );
 
         expect(years).toEqual([
-            { year: 2026, gain: -200_000, lossUsed: 0, tax: 0, lossCarriedForward: 200_000 },
-            { year: 2027, gain: 300_000, lossUsed: 200_000, tax: 27_000, lossCarriedForward: 0 },
-            { year: 2028, gain: 400_000, lossUsed: 0, tax: 108_000, lossCarriedForward: 0 },
+            { year: 2026, gain: -200_000, tax: 0 },
+            { year: 2027, gain: 300_000, tax: 27_000 },
+            { year: 2028, gain: 400_000, tax: 108_000 },
         ]);
     });
 
@@ -70,12 +70,13 @@ describe("realizedShareTax", () => {
             gains([
                 [2026, -500_000],
                 [2027, 100_000],
+                [2028, 600_000],
             ]),
             rates,
         );
 
-        expect(years[1]).toEqual({ year: 2027, gain: 100_000, lossUsed: 100_000, tax: 0, lossCarriedForward: 400_000 });
-        expect(totalTax(years)).toBe(0);
+        // 400,000 of the loss is left for 2028, so 200,000 is taxed at 27%.
+        expect(years.map((yearTax) => yearTax.tax)).toEqual([0, 0, 54_000]);
     });
 });
 
@@ -107,10 +108,10 @@ describe("markToMarketTax", () => {
             rates,
         );
 
-        expect(years.map((yearTax) => [yearTax.year, yearTax.gain, yearTax.tax, yearTax.lossCarriedForward])).toEqual([
-            [2026, 200_000, 54_000, 0],
-            [2027, -150_000, 0, 150_000],
-            [2028, 100_000, 0, 50_000],
+        expect(years.map((yearTax) => [yearTax.year, yearTax.gain, yearTax.tax])).toEqual([
+            [2026, 200_000, 54_000],
+            [2027, -150_000, 0],
+            [2028, 100_000, 0],
         ]);
     });
 

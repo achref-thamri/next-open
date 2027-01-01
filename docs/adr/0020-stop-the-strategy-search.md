@@ -14,7 +14,7 @@ drawdowns, which isn't the goal.
 
 ## Decision
 
-- No new contestants. The backtest command and its ADRs stay as the record.
+- No new contestants. The ADRs stay as the record; the backtest code was removed in #158.
 - The paper account runs unchanged until mid-February 2027, so the LLM and random-pick portfolios get about three
   months of data. Then the trading jobs are switched off.
 - No real money goes into Next Open.

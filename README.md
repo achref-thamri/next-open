@@ -142,7 +142,7 @@ No strategy has come close, so the search has stopped and the paper account runs
   In its first month the LLM's buys trailed the rest of the same day's list by 1.5 to 4.5 points.
 - Two day-trading and event strategies, with pass bars fixed before the run, lost to VT with dividends: the
   opening-range breakout and drift after a jump ([ADR 0018](docs/adr/0018-opening-range-breakout-fails.md),
-  [0019](docs/adr/0019-drift-after-a-jump-fails.md)). `npm run backtest -- orb|drift` reruns them.
+  [0019](docs/adr/0019-drift-after-a-jump-fails.md)).
 
 ## Limits
 

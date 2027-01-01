@@ -89,7 +89,6 @@ restarts from the first snapshot after the reset.
 | `npm run dry-run`                    | One evening analysis on live data with an in-memory broker         |
 | `npm run reset-paper`                | Clears the paper trading history after a paper account reset       |
 | `npm run explain-run`                | Lists unexplained failed runs, or marks one explained              |
-| `npm run backtest -- orb\|drift`     | Backtests a strategy against VT, PASS or FAIL                      |
 | `npm run dev`                        | The scheduler and Telegram, restarting on changes                  |
 | `npm run build && npm start`         | Production build and start                                         |
 | `npm run screenshots`                | Redraws the README images from demo data (needs Google Chrome)     |
@@ -103,24 +102,6 @@ the latest trading day that has closed.
 The first run builds the liquid list in a separate cache database, `data/dry-run-cache.db`. Within FMP's free quota
 that takes a few days, so rerun it daily until the list is complete. `--quick` skips the list and uses 30 large US
 stocks instead, for a same-day check. The cost of the LLM call is printed at the end.
-
-## Backtest
-
-`npm run backtest -- <strategy>` replays a strategy from 2016 on Alpaca SIP bars and compares it with VT, dividends
-included, in 2016-2020 and 2021-2026. It prints PASS or FAIL against the strategy's pass bar, which is fixed in its
-file under `src/core/strategies/` before its first run.
-
-| Strategy | What it trades                                                                                              |
-| -------- | ----------------------------------------------------------------------------------------------------------- |
-| `orb`    | 5-minute opening-range breakout on stocks in play, out by the close. `--feed iex` picks by IEX volume       |
-| `drift`  | After a +5% day on 3x volume that closes near its high: buy at the next open, hold 10 sessions or to a stop |
-
-`--from` and `--to` give a shorter run. Thresholds like the $5 floor use raw prices, as they traded that day;
-returns and stops use split-adjusted ones. Runs stop at yesterday. Funds and names like "...Trust" are left out,
-and Alpaca's list of delisted stocks may miss some from before 2018, so survivor bias is smaller but not gone.
-
-Bars are cached in `data/backtest-cache.db`, so only the first run downloads (about an hour for the full range).
-Delete the file to start over.
 
 ## Deployment
 

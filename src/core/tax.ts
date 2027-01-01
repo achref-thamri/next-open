@@ -10,11 +10,7 @@ export interface YearTax {
     year: number;
     /** Net gain of the year (negative for a loss). */
     gain: Cents;
-    /** Earlier losses used against this year's gain. */
-    lossUsed: Cents;
     tax: Cents;
-    /** Unused losses carried into the next year (positive amount). */
-    lossCarriedForward: Cents;
 }
 
 /** The yearly aktieindkomst threshold converted to USD cents. */
@@ -74,9 +70,7 @@ function carryLosses(gainsByYear: ReadonlyMap<number, Cents>, taxOf: (taxable: C
             return {
                 year,
                 gain,
-                lossUsed: cents(lossUsed),
                 tax: taxable > 0 ? taxOf(cents(taxable)) : cents(0),
-                lossCarriedForward: cents(carried),
             };
         });
 }
