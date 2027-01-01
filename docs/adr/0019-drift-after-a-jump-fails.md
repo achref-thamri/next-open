@@ -38,4 +38,4 @@ Retired, not retuned.
 
 The backtest reads split-adjusted and fully adjusted daily bars too, and VT's total return is the benchmark for
 every strategy from now on. Three strategy families have now failed against VT on this account size: the LLM's
-picks, trend rules (ADR 0014, 0017) and these two.
+picks, trend rules (ADR 0014, 0017) and these two. The code was removed in #158; #148 has it.

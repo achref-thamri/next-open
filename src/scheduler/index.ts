@@ -123,7 +123,7 @@ export class Scheduler {
         }
     }
 
-    /** Resolves once every queued job has finished; for tests and shutdown. */
+    /** Resolves once every queued job has finished; for tests. */
     idle(): Promise<unknown> {
         return this.queue;
     }

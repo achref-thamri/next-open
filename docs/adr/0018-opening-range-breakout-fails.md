@@ -38,5 +38,5 @@ Retired. It isn't rerun with wider stops or lower costs: that would be fitting t
 
 ## Consequences
 
-The backtest command, the minute-bar cache and the pass bar stay for the next contestant. Nothing changes in the
-scheduled jobs.
+Nothing changes in the scheduled jobs. The backtest code was removed in #158, after the search stopped
+([ADR 0020](0020-stop-the-strategy-search.md)); #147 has it.

@@ -14,7 +14,7 @@ import { cents, formatCents } from "./core/money.js";
 import { newYorkInstant, toTicker, toTradingDate, tradingDateOf, type TradingDate } from "./core/types.js";
 import type { Notifier } from "./ports/notifier.js";
 
-const CACHE_PATH = process.env.DRY_RUN_CACHE_PATH ?? "data/dry-run-cache.db";
+const CACHE_PATH = "data/dry-run-cache.db";
 /** The size of the paper account, so the dry run sizes positions the way the real one would. */
 const STARTING_CASH = cents(290_000);
 /** Large, liquid US common stocks across sectors, for `--quick`. */
