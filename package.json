@@ -45,8 +45,8 @@
     "dependencies": {
         "@anthropic-ai/sdk": "1.25.0",
         "better-sqlite3": "13.2.0",
-        "croner": "11.2.0",
-        "grammy": "1.48.0",
+        "croner": "11.2.1",
+        "grammy": "1.48.1",
         "pino": "10.4.0",
         "ulid": "3.0.2",
         "zod": "4.6.7"
